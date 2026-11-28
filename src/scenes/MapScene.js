@@ -871,9 +871,46 @@
       }
       this.signCamOffset = this.signCamWant(cam);   // v4.2.3 招牌鏡頭（老闆選 B）：靠近有匾額的店家時也往上移；兩者取大的
       want = Math.max(want, this.signCamOffset);
+      want = Math.max(want, this.bigBossCamWant(cam));   // v4.2.12 E2 大頭目鏡頭（王座前看得到整隻佛格）
       var cur = cam.followOffset.y, next = J.MapInfo.camEase(cur, want, this.reduceMotionNow());   // 減少動態：直接切換
       if (next !== cur) cam.setFollowOffset(0, next);
       this.shrineCamOffset = cam.followOffset.y;   // 測試用
+    }
+
+    /**
+     * v4.2.12 E2 大頭目鏡頭：spawn 寫了 touch（開戰格）的頭目（M41 佛格；v4.2.13 風魔王共用），主角走到開戰格前方 4 列、左右 5 格以內時，
+     * 鏡頭往上移，讓整隻頭目（圖的上緣再多 1 格）露在畫面裡；主角的腳仍留在畫面裡（離下緣至少 1.2 格，同神像鏡頭的算法）。離開就平順回到置中。
+     */
+    bigBossCamWant(cam) {
+      var p = this.p;
+      if (!p || !this.player || !this.monsters) return 0;
+      var viewH = cam.worldView.height || (cam.height / (cam.zoom || 1)), want = 0, self = this;
+      this.monsters.forEach(function (m) {
+        if (!self.bigBossNear(m)) return;
+        var top = Math.max(0, m.sprite.y - m.sprite.displayHeight - T);
+        want = Math.max(want, Math.min(self.player.y - (top + viewH / 2), viewH / 2 - T * 1.2));
+      });
+      return Math.max(0, want);
+    }
+    /** v4.2.12 E3：主角在這隻大頭目（spawn 寫了 touch）的鏡頭範圍內嗎？（開戰格前方 4 列、左右各 5 格；大頭目鏡頭與上方 HUD 淡出共用） */
+    bigBossNear(m) {
+      var p = this.p, tc = m && m.spawn && m.spawn.touch;
+      if (!p || !m.active || !m.sprite || !Array.isArray(tc) || !tc.length) return false;
+      var xs = tc.map(function (c) { return c[0]; }), ys = tc.map(function (c) { return c[1]; });
+      var x0 = Math.min.apply(null, xs) - 5, x1 = Math.max.apply(null, xs) + 5, y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys) + 4;
+      return p.tx >= x0 && p.tx <= x1 && p.ty >= y0 && p.ty <= y1;
+    }
+    /**
+     * v4.2.12 E3（技術長定案）：大頭目鏡頭範圍內、而且沒有對話／選單（J.UI.isOpen）、沒有 G.busy、不在戰鬥或結局中 → 上方狀態卡、右上按鈕、小地圖淡出，
+     * 整隻頭目含王冠不被介面蓋住（fadeOverlays／fadeMinimap 加 .hud-fade／.mm-fade＋.hud-boss）。離開範圍或打開視窗就恢復。
+     * fadeOverlays／fadeMinimap 的舊測試用普通物件當 this（沒有原型），所以從那裡用 MapScene.prototype.bigBossClear.call(this) 呼叫；沒有 p／monsters 時回 false。
+     */
+    bigBossClear() {
+      if (!this.p || !this.monsters || !this.monsters.length) return false;
+      var g = G();
+      if (!g || g.busy || g.inEnding || (g.battleCtx && !g.battleCtx.over) || (J.UI && J.UI.isOpen && J.UI.isOpen())) return false;
+      var self = this;
+      return this.monsters.some(function (m) { return self.bigBossNear(m); });
     }
 
     /**
@@ -1421,12 +1458,14 @@
         mob.frames = ainf && ainf.type === 'strip' && this.textures.exists(atk) && this.textures.get(atk).has(ainf.cols - 1) ? ainf.cols : 0;
         mob.sprite = this.add.image(0, 0, mob.frames ? atk : tk, mob.frames ? 0 : undefined).setOrigin(0.5, 1);
         // 地圖上的怪物高度：sprites.js 的 mapH 優先，否則用 config.js 的預設
-        var inf = J.Assets.info(mob.mon.sprite) || {};
-        var target = inf.mapH || (mob.boss ? C.MAP_BOSS_H : C.MAP_MONSTER_H);
-        mob.baseScale = target / Math.max(mob.sprite.height, 1);
+        // v4.2.12 E2 大頭目（spawn 欄位，沒寫的怪照舊）：map_scale＝圖的原尺寸倍數（1＝戰鬥大圖原尺寸）優先，其次 map_h＝顯示高度（像素）
+        var inf = J.Assets.info(mob.mon.sprite) || {}, sp = mob.spawn || {};
+        var target = sp.map_h || inf.mapH || (mob.boss ? C.MAP_BOSS_H : C.MAP_MONSTER_H);
+        mob.baseScale = sp.map_scale > 0 ? sp.map_scale : target / Math.max(mob.sprite.height, 1);
         mob.sprite.setScale(mob.baseScale);
       }
-      mob.sprite.setPosition(mob.tx * T + T / 2, mob.ty * T + T).setAlpha(first ? 1 : 0).setVisible(mob.inView !== false);
+      // v4.2.12 E2：spawn 的 dx／dy＝圖的像素位移（大頭目對準背景的王座；腳底仍以 area 那一格為準）
+      mob.sprite.setPosition(mob.tx * T + T / 2 + (mob.spawn.dx || 0), mob.ty * T + T + (mob.spawn.dy || 0)).setAlpha(first ? 1 : 0).setVisible(mob.inView !== false);
       if (!first) this.tweens.add({ targets: mob.sprite, alpha: 1, duration: 600 });
       // v4.2.2 站著的呼吸改在 updateSpriteFx（以前是這裡的 ×1.08 補間）
       mob.active = true;
@@ -1995,7 +2034,9 @@
       var px = cv.left + (this.player.x - wv.x) * sx, py = cv.top + (this.player.y - wv.y) * sy;
       var r = mm.getBoundingClientRect(), hw = T * 0.6 * sx, ht = T * 1.6 * sy;
       var hit = !!r.width && px + hw > r.left && px - hw < r.right && py > r.top && py - ht < r.bottom;
-      if (hit !== mm.classList.contains('mm-fade')) mm.classList.toggle('mm-fade', hit);
+      var boss = MapScene.prototype.bigBossClear.call(this);   // v4.2.12 E3：大頭目前也淡出（回傳值照舊只回主角重疊）
+      if ((hit || boss) !== mm.classList.contains('mm-fade')) mm.classList.toggle('mm-fade', hit || boss);
+      if (boss !== mm.classList.contains('hud-boss')) mm.classList.toggle('hud-boss', boss);
       return hit;
     }
 
@@ -2021,13 +2062,18 @@
       var hud = document.querySelector && document.querySelector('#hud');
       if (hud && hud.classList) { var rm = !!(this.reduceMotionNow && this.reduceMotionNow()); if (rm !== hud.classList.contains('hud-rm')) hud.classList.toggle('hud-rm', rm); }
       // v2.2.1（v20 缺陷 11、v21 L7）：委託完成的大橫幅、「下一步」「轉職成…」提示泡泡蓋到主角時也變淡
+      // v4.2.12 E3：大頭目鏡頭範圍內（bigBossClear）狀態卡、按鈕列也加 .hud-fade（沿用原本的淡出）＋.hud-boss（style.css：更淡，只改透明度、不縮小）；
+      //   不加 .hud-tuck（不縮放、不位移）。out 的值照舊只回主角重疊。
+      var boss = MapScene.prototype.bigBossClear.call(this);
       [['#hud .hud-card', 'hud-fade', 'hud-tuck'], ['#hud .hud-buttons', 'hud-fade', 'hud-tuck'], ['#ui > .map-banner', 'hero-under'], ['#ui > .big-banner', 'hero-under'], ['#toasts > .toast', 'hero-under']].forEach(function (p) {
         out[p[0]] = false;
         Array.prototype.forEach.call(document.querySelectorAll(p[0]) || [], function (el) {
           var r = p[2] ? MapScene.layoutRect(el) : el.getBoundingClientRect();
           var hit = !!r.width && bottom > top && px + hw > r.left && px - hw < r.right && bottom > r.top && top < r.bottom;
-          if (hit !== el.classList.contains(p[1])) el.classList.toggle(p[1], hit);
+          var fade = hit || (!!p[2] && boss);
+          if (fade !== el.classList.contains(p[1])) el.classList.toggle(p[1], fade);
           if (p[2] && hit !== el.classList.contains(p[2])) el.classList.toggle(p[2], hit);
+          if (p[2] && boss !== el.classList.contains('hud-boss')) el.classList.toggle('hud-boss', boss);
           if (hit) out[p[0]] = true;
         });
       });
@@ -2139,7 +2185,10 @@
       if (!hold || !spr) return;
       var sh = hold.shadow, A = J.SpriteAnim;
       if (!spr.scene) { if (sh) { sh.destroy(); hold.shadow = null; } return; }
-      var on = spr.visible && spr.alpha > 0.01;
+      // v4.2.12 E3：地圖上用大圖顯示的大頭目（spawn 寫了 map_scale／map_h；M41 佛格）：照圖寬算的影子是一大塊深色橢圓、像污漬 →
+      //   改成小而淡、貼在飄浮的下緣正下方的石板上（MapScene.BIG_BOSS_SHADOW；hide＝不畫）。其他怪物、NPC、主角照舊。
+      var BS = MapScene.BIG_BOSS_SHADOW, sp = hold.boss && hold.spawn, big = !!(BS && sp && (sp.map_scale > 0 || sp.map_h > 0));
+      var on = spr.visible && spr.alpha > 0.01 && !(big && BS.hide);
       if (!sh) {
         if (!on) return;
         sh = hold.shadow = this.add.image(0, 0, 'fx:footshadow').setDepth(CHAR_SHADOW_DEPTH);
@@ -2148,6 +2197,7 @@
       if (!on) return;
       var k = A.shadowWidth(spr.displayWidth) / 32 * shk, a = A.SHADOW_ALPHA * spr.alpha;
       var gy = (groundY === undefined ? spr.y : groundY) + 1;   // 橢圓中心在腳底下 1 像素：大半露在腳外（飄動、踏步只改 origin，spr.y 一直是地面）
+      if (big) { k *= BS.w; a *= BS.a; gy += BS.dy; }
       if (sh.x !== spr.x || sh.y !== gy) sh.setPosition(spr.x, gy);
       if (sh.scaleX !== k) sh.setScale(k);
       if (sh.alpha !== a) sh.setAlpha(a);
@@ -2250,6 +2300,10 @@
         var m = this.monsters[i];
         if (!m.active || !m.sprite) continue;
         var dx = m.sprite.x - px, dy = m.sprite.y - py;
+        // v4.2.12 E2 大頭目：spawn 寫了 touch（開戰格清單）→ 主角站上任何一格開戰（和圖的判斷同一個 0.65 格門檻）；「明天再來」後要離開 touch 1.5 格以上。
+        //   圖本身的判斷照留（測試捷徑 debug.encounterBoss 把圖搬到主角身上仍然有效）；沒寫 touch 的怪完全照舊
+        var td = m.spawn && m.spawn.touch && J.MapInfo.touchDist ? J.MapInfo.touchDist(m.spawn, px, py, T) : null;
+        if (td) { dx = td.dx; dy = td.dy; if (Math.abs(m.sprite.x - px) < T * 0.65 && Math.abs(m.sprite.y - py) < T * 0.65) { dx = 0; dy = 0; } }
         var near = Math.abs(dx) < T * 0.65 && Math.abs(dy) < T * 0.65;
         // v0.9.3 最終頭目：孩子選了「明天再來」之後，要先離開一下才會再問
         if (m.waitLeave) { if (Math.abs(dx) > T * 1.5 || Math.abs(dy) > T * 1.5) m.waitLeave = false; continue; }
@@ -2371,7 +2425,9 @@
   MapScene.LABEL_BLOCKERS_FIXED = '#hud .hud-card, #hud .hud-buttons, .minimap';   // v4.2.6 W1e：常駐的（用候選位置避開）
   MapScene.LABEL_BLOCKERS_TEMP = '#ui > .map-banner';   // v4.2.6 W1e：會消失的（蓋到時站名先藏、不換位置）
   // v4.2.6 審查 L2：橫幅必須從 DOM 移除（不能只是 opacity 0），否則站名會一直藏著；v4.2.8：橫幅這一項每幀量、不快取
-  MapScene.LABEL_DOM_TTL = 200;   // v4.2.8 審查 R1：畫布與常駐遮擋物矩形的快取毫秒
+  MapScene.LABEL_DOM_TTL = 200;
+  // v4.2.12 E3：地圖上用大圖顯示的大頭目的腳下影子：w＝寬度倍數、a＝透明度倍數（乘在一般影子上）、dy＝往下移幾像素（落在石板上）；hide: true＝不畫
+  MapScene.BIG_BOSS_SHADOW = { w: 0.4, a: 0.5, dy: 6 };   // v4.2.8 審查 R1：畫布與常駐遮擋物矩形的快取毫秒
   /**
    * v4.2.9 A2：元素「沒套 transform 時」的螢幕矩形（offsetLeft／offsetTop／offsetWidth／offsetHeight 不受 transform 影響，加上 offsetParent 的位置）。
    * 右上按鈕列收起（.hud-tuck 縮小）時，重疊判斷與站名避讓仍用原本的大小。沒有 offsetParent（隱藏、測試替身）就用 getBoundingClientRect

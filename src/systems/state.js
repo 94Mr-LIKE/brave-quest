@@ -68,6 +68,8 @@
     }
   }
 
+  /** 'YYYY-MM-DD'（裝置時間；和 EndingRules.dateKey 同一種寫法） */
+  function dayKey(now) { var d = new Date(now), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function createNewState(name, gender, now) {
     return {
       version: SCHEMA_VERSION,
@@ -124,6 +126,10 @@
       puzzles: {},
       east: { lost: {}, clouds: {}, stars: {}, done: {} },
       certs: {},
+      // v4.2.12 E1：轉職證書（見習冒險者建角就有一張，日期＝建角那天；now 沒給＝補發、不寫日期）、徽章（打敗最後的頭目時的職業；欄位說明在 ending.js）
+      jobCerts: { novice: now ? { d: dayKey(now) } : { r: 1 } },
+      badges: {},
+      album: { seen: {}, extra: {} },   // v4.2.12 E4：畢業收集冊（seen＝看過了、「新！」不再顯示；extra＝之後風魔王的獎狀與徽章 { d }）；其他東西照舊讀 certs／badges／titles／lamps（album.js）
       ending: false
     };
   }
@@ -133,7 +139,7 @@
    * 根因（審查 F-06）：inventory 的預設是 {herb:2, eraser:1, guide:1, snack:1}，而 removeItem 用完時會刪掉該鍵，
    * 以前逐鍵補預設值會讓用完的道具在讀檔後「長回來」。
    */
-  var DICT_KEYS = ['inventory', 'quests', 'chests', 'bosses', 'visited', 'answered', 'qhist', 'bestiary', 'bestiaryClaims', 'mapDims', 'startItems', 'player.jobs', 'player.floor', 'trial', 'proverbs.got', 'proverbs.quiz', 'flags'];
+  var DICT_KEYS = ['inventory', 'quests', 'chests', 'bosses', 'visited', 'answered', 'qhist', 'bestiary', 'bestiaryClaims', 'mapDims', 'startItems', 'player.jobs', 'player.floor', 'trial', 'proverbs.got', 'proverbs.quiz', 'flags', 'jobCerts', 'badges', 'album.seen', 'album.extra'];   // v4.2.12 E1：jobCerts、badges 是字典（不逐鍵補預設，免得把建角那張見習證書的日期補進舊存檔的補發證書）；v4.2.12 E4：album.seen、album.extra 也是字典
 
   /** 以預設值補齊缺漏欄位（舊存檔、匯入存檔用），不覆蓋已有的值；字典型欄位只在整個不存在時才補 */
   function fillDefaults(target, defaults, path) {

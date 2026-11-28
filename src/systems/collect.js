@@ -2,6 +2,8 @@
  * 收集冊（v3.0.1 ①；競品吸收清單第 1 項，老闆 2026-11-04 核准）：怪物名冊、到過的地方、台語諺語、證書冊、記憶卡的完成度，放在冒險手帳同一頁。
  * 由 wip_v301/v301_features_apply.js 複製成 docs/src/systems/collect.js。純函式（node 可以 require），只讀存檔，不改存檔、不收任何資料。
  *   證書冊：大結局前先留位子（reserved）；v4.2 大結局上線：呼叫的人傳 opts.certsOpen＝flags.ending_done、opts.certBook＝EndingRules.certBook（state.certs 職業 id → { d, e }）。
+ *   v4.2.12 E1：手帳一律傳 certsOpen: true、certBook＝EndingRules.jobCertBook（轉職證書 state.jobCerts），破關前就打開；沒傳 opts 的舊呼叫照舊。
+ *   v4.2.12 E4：opts.album（Album.book）有傳才在最後面多一張「畢業收集冊」卡（album）。
  *   記憶卡：還沒有內容（競品比較 codex2 未做），先留位子。
  */
 (function () {
@@ -38,8 +40,14 @@
     // v4.2 第 4b 批：大結局後呼叫的人傳 certsOpen＝flags.ending_done、certBook＝EndingRules.certBook（只數證書冊實際顯示的格子，CERT_BOOK_RULE_4B）
     var cb = opts.certsOpen && opts.certBook ? opts.certBook : null;
     items.push({ id: 'certs', icon: '🏅', name: '證書冊', unit: '張', got: cb ? cb.got : opts.certsOpen ? jobs.filter(function (j) { return certs[j]; }).length : 0, total: cb ? cb.shown : jobs.length,
-      reserved: !opts.certsOpen, note: opts.certsOpen ? '每個職業可以領一張勇者之證' : '打敗最後的魔王、完成大結局以後，每個職業可以領一張勇者之證' });
+      // v4.2.12 E1：證書冊改成「轉職證書」，破關前就打開（手帳傳 certsOpen: true、certBook: EndingRules.jobCertBook）；徽章顯示在格子右上角
+      reserved: !opts.certsOpen, note: opts.certsOpen ? '轉職成功，就能拿到那個職業的轉職證書；格子右上角的小圓章是徽章' : '轉職成功，就能拿到那個職業的轉職證書' });
     items.push({ id: 'cards', icon: '🃏', name: '記憶卡', unit: '張', got: 0, total: 0, reserved: true, note: '還在準備中，敬請期待' });
+    // v4.2.12 E4：畢業收集冊（id album）加在最後面（不動 items[3] 證書冊）；手帳傳 opts.album＝Album.book(...)，沒傳的舊呼叫照舊 5 張。
+    //   破關前上鎖（reserved，同證書冊以前的做法）；fresh＝新拿到、還沒打開看過的數量（卡片右上「新 N」）
+    var al = opts.album;
+    if (al) items.push({ id: 'album', icon: '🎓', name: '畢業收集冊', unit: '個', got: al.open ? al.got : 0, total: al.total, fresh: al.open ? al.fresh : 0,
+      reserved: !al.open, note: al.open ? '打敗最後的魔王領到的獎狀、勳章、稱號，都收在這裡' : '打敗最後的魔王以後打開' });
     var got = 0, total = 0;
     items.forEach(function (it) { it.left = Math.max(0, it.total - it.got); if (!it.reserved) { got += it.got; total += it.total; } });
     return { items: items, got: got, total: total, left: Math.max(0, total - got) };

@@ -25,7 +25,10 @@
     }
     return null;
   }
-  function areaCenter(mapId, s) { var a = s.area || [s.x || 0, s.y || 0, 1, 1]; return { map: mapId, x: Math.floor(a[0] + (a[2] || 1) / 2), y: Math.floor(a[1] + (a[3] || 1) / 2) }; }
+  function areaCenter(mapId, s) {
+    // v4.2.12 E2：大頭目寫了開戰格（touch）→ 指向開戰格中間那一格（頭目本身飄在擋格上，走不到）
+    if (Array.isArray(s.touch) && s.touch.length) { var tc = s.touch[Math.floor((s.touch.length - 1) / 2)]; return { map: mapId, x: tc[0], y: tc[1] }; }
+    var a = s.area || [s.x || 0, s.y || 0, 1, 1]; return { map: mapId, x: Math.floor(a[0] + (a[2] || 1) / 2), y: Math.floor(a[1] + (a[3] || 1) / 2) }; }
   /** 怪物出沒的地方（questId 有給時，先找那個委託的頭目出沒點） */
   function spawnSpot(data, monsterId, questId, prefMap) {
     var maps = (data && data.maps) || {}, best = null;

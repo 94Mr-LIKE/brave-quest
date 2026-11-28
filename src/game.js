@@ -289,7 +289,7 @@
 
   // ---------------------------------------------------------------- 共用
   G.stats = function () { return J.Character.stats(G.state, G.data); };
-  G.refreshHud = function () { if (G.state) J.HUD.update(G.state, G.stats()); };
+  G.refreshHud = function () { if (G.state) { J.HUD.update(G.state, G.stats()); if (G.albumBase !== G.state && G.albumNotice) G.albumNotice(); } };   // v4.2.12 E4：換了存檔先記下畢業收集冊的基準
   /** 戰鬥進行中（還沒結束）？ */
   G.inBattle = function () { return !!(G.battleCtx && !G.battleCtx.over && !G.battleCtx.won); };   // 打贏（won）之後就可以存檔
   /**
@@ -302,8 +302,20 @@
     // v4.2 大結局過場中不存檔（大結局腳本 2.2：打贏佛格時存一次、F11 自動存一次；重看結局一律不存，存檔逐位元組不變）
     //   4b 夜班修正 3：結局中一律不存（F0 的存檔在進結局前、F11 的存檔在 inEnding 關掉之後，不用特例）
     if (G.inEnding) { G.saveSkipped = (G.saveSkipped || 0) + 1; return Promise.resolve(false); }
+    G.albumNotice();
     G.lastSave = Date.now();
     return G.provider.save(SLOT, G.state).catch(function (e) { J.UI.toast('存檔失敗：' + e.message); });
+  };
+  /**
+   * v4.2.12 E4：畢業收集冊多了東西（大結局、里長伯的徽章、光柱的稱號…）→ 存檔時跳 banner「收進畢業收集冊了！」（req ③）；卡片上的「新 N」由 Album.book 算。
+   *   基準跟著存檔物件走：換了存檔（讀檔、新遊戲）先記下現在的數量，不跳；破關前冊子上鎖，不跳。
+   */
+  G.albumNotice = function () {
+    var st = G.state;
+    if (!J.Album || !window.ALBUM || !st) return;
+    var n = J.Album.gotIds(st, window.ALBUM, { jobs: G.data && G.data.jobs }).length;
+    if (G.albumBase === st && n > G.albumGot && st.flags && st.flags.ending_done === true) { J.UI.banner('收進畢業收集冊了！'); G.albumBanners = (G.albumBanners || 0) + 1; }
+    G.albumBase = st; G.albumGot = n;
   };
   G.applySettings = function () {
     var s = G.state.settings;
@@ -820,6 +832,10 @@
     J.UI.toast('轉職成「' + D.jobs[jobId].name + '」了！' + (r.back ? '（等級 ' + st.player.level + '）' : '等級從 1 開始。'), 4000);
     if (r.gear && r.gear.on.length) setTimeout(function () { J.UI.toast('換上了' + r.gear.on.map(function (id) { return (D.items[id] || {}).name || id; }).join('、') + '！', 3500); }, 600);
     G.lastJobChange = { job: jobId, back: r.back, gear: r.gear, place: place };   // 測試用
+    // v4.2.12 E1：轉職成功就發那個職業的轉職證書（同職業只發一次；換回以前當過的職業不重發）；提示照拿到東西的 toast 寫法
+    var cert = !!(J.EndingRules && J.EndingRules.awardJobCert && J.EndingRules.awardJobCert(st, jobId, Date.now()));
+    G.lastJobChange.cert = cert;
+    if (cert) setTimeout(function () { J.UI.toast('拿到' + D.jobs[jobId].name + '的轉職證書！收進手帳的「證書冊」了', 4000); }, r.gear && r.gear.on.length ? 1500 : 700);
     G.onJobChanged();
     G.save();
     return new Promise(function (resolve) {
@@ -1457,7 +1473,7 @@
     G.battleCtx = { mob: mob, mon: mon, mapId: scene.mapId, over: false };
     var bg = G.battleBgFor(mon, scene.mapId);
     J.Bestiary.seen(G.state, mon.id);   // 怪物名冊：遇見
-    G.bgm(J.MapInfo.battleBgm(mon, map));
+    G.bgm(J.MapInfo.battleTrack ? J.MapInfo.battleTrack(mon, map) : J.MapInfo.battleBgm(mon, map));   // v4.2.12 E1：頭目專屬曲（佛格 final_king）
     if (J.Ambience) J.Ambience.battle(true);   // v3.0.1（86 號 #7）環境音 0.3 秒淡出
     scene.scene.sleep();
     J.HUD.show(false);

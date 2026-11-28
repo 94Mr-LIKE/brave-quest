@@ -92,6 +92,91 @@
     return k || null;
   }
 
+  // ───────── v4.2.12 E1：轉職證書、徽章（老闆 2026-11-23：「只要有轉職都有證書」「甚麼職業打敗，就拿甚麼徽章」）─────────
+  // 存檔欄位（三種東西分開存）：
+  //   jobCerts[職業] = { d: 'YYYY-MM-DD' }＝轉職證書（轉職成功當下發；見習建角就有）；{ r: 1 }＝舊存檔補發（沒有日期，畫面寫「補發」）
+  //   badges[職業]   = { d: 'YYYY-MM-DD' }＝徽章（冒險者勳章；金屬照樣由 ENDING_AWARDS 推，不存）；{ d?, r: 1 }＝從舊存檔 certs 換算來的
+  //   certs[職業]    ＝原本的「勇者之證＋勳章」一組；v4.2.12 起只在大結局發（e:1＝勇者之證，之後歸畢業收集冊）；舊存檔的內容一律不刪、不改
+  /** 有沒有這個職業的轉職證書 */
+  function hasJobCert(state, job) { return !!(state && obj(state.jobCerts) && obj(state.jobCerts[job])); }
+  /** 發轉職證書：同職業只發一次；回傳 true＝這次發了 */
+  function awardJobCert(state, job, now) {
+    if (!state || !job) return false;
+    if (!obj(state.jobCerts)) state.jobCerts = {};
+    if (hasJobCert(state, job)) return false;
+    state.jobCerts[job] = { d: dateKey(now) };
+    return true;
+  }
+  /** 有沒有這個職業的徽章：badges，或舊存檔 certs 那一組裡的勳章（還沒換算過的存檔、舊測試直接寫 certs 也算） */
+  function hasBadge(state, job) { return !!(state && ((obj(state.badges) && obj(state.badges[job])) || hasCert(state, job))); }
+  /** 發徽章：同職業只發一次；回傳 true＝這次發了 */
+  function awardBadge(state, job, now) {
+    if (!state || !job) return false;
+    if (!obj(state.badges)) state.badges = {};
+    if (obj(state.badges[job])) return false;
+    var had = hasCert(state, job);   // 舊 certs 已經有勳章：換算成 badges，不算「這次新發」
+    state.badges[job] = had ? backfillBadge(state.certs[job]) : { d: dateKey(now) };
+    return !had;
+  }
+  function backfillBadge(c) { var b = { r: 1 }; if (c && /^\d{4}-\d{2}-\d{2}$/.test(String(c.d || ''))) b.d = c.d; return b; }
+  /**
+   * 打敗「最後的頭目」時發徽章的共用規則（老闆：「甚麼職業打敗，就拿甚麼徽章」；技術長裁定 v4212 第 2 節）：
+   *   用哪個職業打敗，就拿那個職業的徽章（已經有就不重發）。回傳 { job, got }（got＝這次新拿到）。
+   *   v4.2.12：佛格（大結局 F7／勇者 H2）呼叫。v4.2.13：風魔王打贏時也呼叫這一支（可重打，每換一個職業打贏就多一枚）；
+   *   屆時「破關後找里長伯領」那條路（chiefBranch 'cert'）拿掉，已經領到的徽章不會消失。
+   */
+  function awardFinalBossBadge(state, now) {
+    var job = (state && state.player && state.player.job) || 'novice';
+    return { job: job, got: awardBadge(state, job, now) };
+  }
+  /** 證書冊（轉職證書）：{ slots:[{ …jobInfo, got, date, reissued, badge }], shown, got }；格子順序與顯示規則同 certBook */
+  function jobCertBook(state, jobs, A) {
+    var ids = shownJobs(jobs, A), slots = ids.map(function (id) {
+      var info = jobInfo(id, jobs, A), c = hasJobCert(state, id) ? state.jobCerts[id] : null;
+      info.got = !!c; info.date = c ? c.d || '' : ''; info.reissued = !!(c && !c.d);
+      info.badge = hasBadge(state, id);
+      return info;
+    });
+    return { slots: slots, shown: slots.length, got: slots.filter(function (s) { return s.got; }).length };
+  }
+  /** 徽章冊（數徽章；里長伯判斷「還沒領完」用） */
+  function badgeBook(state, jobs, A) {
+    var ids = shownJobs(jobs, A);
+    return { shown: ids.length, got: ids.filter(function (id) { return hasBadge(state, id); }).length };
+  }
+  /** 轉職證書上的字（不是破關用語）：大標、副標、勉勵（沿用 ENDING_AWARDS 每職業那一句 praise）、署名 */
+  var JOB_CERT_TEXT = { title: '轉 職 證 書', sub: '— 新的旅程開始了 —', signer: '金包里　慈護宮', seal: ['慈護', '宮印'], reissued: '補發',
+    body: function (name) { return ['恭喜你成為「' + name + '」！', '繼續加油，一步一步變得更厲害！']; } };
+  /**
+   * 舊存檔補發（讀檔時，Save.migrate → EastMigrate.repair 呼叫；只新增、不刪任何已經拿到的東西）：
+   *   1) jobCerts：player.jobs 裡當過的職業（含見習、含目前職業）都補一張 { r: 1 }（沒有日期＝補發）
+   *   2) badges：舊 certs 裡每個職業的勳章換算成 badges[職業]（日期照 certs，標 r:1）；certs 本身不動（勇者之證 e:1 保留）
+   *   valid＝職業表（jobs.js），不認識的鍵清掉（同 certs 的做法）
+   */
+  var jobTable0 = null;
+  // 職業表：瀏覽器 window.JOBS；node 讀 docs/data/jobs.js（同 eastmigrate.js 的做法）。
+  //   安全說明：new Function 只載入專案自己的固定路徑檔案 docs/data/jobs.js（只在 node 測試／工具裡跑），不接任何外部輸入或存檔內容。
+  function jobTable() {
+    if (!isNode) return (typeof window !== 'undefined' && window.JOBS) || null;
+    if (!jobTable0) { var w = {}; new Function('window', require('fs').readFileSync(require('path').join(__dirname, '../../data/jobs.js'), 'utf8'))(w); jobTable0 = w.JOBS || {}; }
+    return jobTable0;
+  }
+  function backfill(s, valid) {
+    if (!s) return s;
+    if (valid === undefined) valid = jobTable();
+    var ok = function (k) { return !valid || Object.prototype.hasOwnProperty.call(valid, k); };
+    if (!obj(s.jobCerts)) s.jobCerts = {};
+    Object.keys(s.jobCerts).forEach(function (k) { if (!ok(k) || !obj(s.jobCerts[k])) delete s.jobCerts[k]; });
+    var p = obj(s.player) ? s.player : {}, ids = ['novice'].concat(Object.keys(obj(p.jobs) ? p.jobs : {}));
+    if (typeof p.job === 'string' && p.job) ids.push(p.job);
+    ids.forEach(function (id) { if (ok(id) && !obj(s.jobCerts[id])) s.jobCerts[id] = { r: 1 }; });
+    if (!obj(s.badges)) s.badges = {};
+    Object.keys(s.badges).forEach(function (k) { if (!ok(k) || !obj(s.badges[k])) delete s.badges[k]; });
+    var c = obj(s.certs) ? s.certs : {};
+    Object.keys(c).forEach(function (id) { if (ok(id) && obj(c[id]) && !obj(s.badges[id])) s.badges[id] = backfillBadge(c[id]); });
+    return s;
+  }
+
   /** 中途關掉網頁：打贏佛格（Q_END_1 完成）但還沒 F11 → 下次開遊戲從 F1 接（大結局腳本 2.2；N-END-4） */
   function needsResume(state, quests) {
     if (!state || !quests || !quests[END_Q1]) return false;
@@ -136,8 +221,9 @@
   function chiefBranch(state, jobs, A) {
     if (!(state && obj(state.flags) && state.flags.ending_done === true)) return null;
     var job = state.player && state.player.job;
-    if (!hasCert(state, job)) return job === 'hero' ? 'hero' : 'cert';
-    var book = certBook(state, jobs, A);
+    // v4.2.12 E1：看「徽章」（badges，或舊 certs 的勳章）；'cert' 這個分支名字照舊，但領到的是徽章（ending_flow.chiefTalk）
+    if (!hasBadge(state, job)) return job === 'hero' ? 'hero' : 'cert';
+    var book = badgeBook(state, jobs, A);
     return book.got < book.shown ? 'idle_hint' : 'idle';
   }
 
@@ -154,7 +240,9 @@
     dateKey: dateKey, dateText: dateText, jobInfo: jobInfo, shownJobs: shownJobs, hasCert: hasCert, certBook: certBook,
     awardCert: awardCert, endingCertJob: endingCertJob, needsResume: needsResume, afterFinalBoss: afterFinalBoss,
     lightDawn: lightDawn, finish: finish, heroTitle: heroTitle, flowSteps: flowSteps, chiefBranch: chiefBranch,
-    dawnLampShown: dawnLampShown, lampDialog: lampDialog
+    dawnLampShown: dawnLampShown, lampDialog: lampDialog,
+    hasJobCert: hasJobCert, awardJobCert: awardJobCert, hasBadge: hasBadge, awardBadge: awardBadge, awardFinalBossBadge: awardFinalBossBadge,
+    jobCertBook: jobCertBook, badgeBook: badgeBook, backfill: backfill, JOB_CERT_TEXT: JOB_CERT_TEXT
   };
   if (typeof window !== 'undefined') { window.JQ = window.JQ || {}; window.JQ.EndingRules = Ending; }
   if (typeof module !== 'undefined') module.exports = Ending;

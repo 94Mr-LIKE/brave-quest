@@ -101,8 +101,9 @@
   var FONT = '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
   var TIER_COLOR = { novice: '#4f8a3a', basic: '#2c5cb0', inter: '#7a44b0', adv: '#b07a10' };
   var LAYOUT = {   // 照 art_src/v1/tools/finale_cert_preview.py 的 LAYOUT（1536×1024 底圖座標）
-    v1: { cx: 768, x0: 300, x1: 1236, top: 132, title: 116, sub: 48, name: 40, body: 38, lh: 58, sign: 40, date: 33, c_title: '#b01e1e', c_title_s: '#ffeec4', c_sub: '#966212', c_text: '#402816', sign_y: 752, chief: 3, seal: 100 },
-    hero: { cx: 768, x0: 236, x1: 1300, top: 212, title: 100, sub: 42, name: 36, body: 34, lh: 50, sign: 38, date: 31, c_title: '#e2a022', c_title_s: '#562c08', c_sub: '#b06014', c_text: '#402816', sign_y: 676, chief: 3, seal: 0 }
+  // v4.2.12 E3 第二輪：勇者特別版里長伯小人 3→2 倍（3 倍時頭頂 y570 壓到內文第三行「…守護了大家。」；2 倍頭頂 y620、腳底仍在 sy＋44，署名、日期、小徽章、見證那一列都不動）
+    v1: { cx: 768, x0: 300, x1: 1236, top: 132, title: 116, sub: 48, name: 40, body: 38, lh: 58, sign: 40, date: 33, c_title: '#b01e1e', c_title_s: '#ffeec4', c_sub: '#966212', c_text: '#402816', sign_y: 752, chief: 3, seal: 100, medal: { cx: 450, size: 100 } },
+    hero: { cx: 768, x0: 236, x1: 1300, top: 212, title: 100, sub: 42, name: 36, body: 34, lh: 50, sign: 38, date: 31, c_title: '#e2a022', c_title_s: '#562c08', c_sub: '#b06014', c_text: '#402816', sign_y: 676, chief: 2, seal: 0, medal: { cx: 296, size: 100 } }
   };
   function loadImg(src) { return new Promise(function (res) { var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = url(src); }); }
   /** 在 1536×1024 的畫布上畫證書（勇者用金色特別版：第二行寫稱號） */
@@ -113,11 +114,12 @@
     g.textBaseline = 'top'; g.textAlign = 'center';
     var y = L.top;
     g.font = 'bold ' + L.title + 'px ' + FONT; g.lineWidth = info.special ? 12 : 8; g.strokeStyle = L.c_title_s; g.fillStyle = L.c_title;
-    var title = info.special ? '★ 勇 者 之 證 ★' : '勇 者 之 證';
+    var JT = info.jobCert || null;   // v4.2.12 E1：轉職證書（JT＝EndingRules.JOB_CERT_TEXT；不寫破關用語）
+    var title = JT ? JT.title : info.special ? '★ 勇 者 之 證 ★' : '勇 者 之 證';
     g.strokeText(title, L.cx, y); g.fillText(title, L.cx, y);
     y += Math.round(L.title * 1.2);
     g.font = 'bold ' + L.sub + 'px ' + FONT; g.fillStyle = L.c_sub;
-    g.fillText(info.special ? (info.title || '') + '　' + name : '— 點亮曙光的人 —', L.cx, y);
+    g.fillText(JT ? JT.sub : info.special ? (info.title || '') + '　' + name : '— 點亮曙光的人 —', L.cx, y);
     y += Math.round(L.sub * 1.45) + 6;
     // 職業名牌（圓角色塊＋白字；色塊＝職業代表色）
     var fj = Math.round(L.sub * 0.8), ph = Math.round(fj * 1.5);
@@ -135,23 +137,28 @@
     g.textAlign = 'left'; g.font = L.date + 'px ' + FONT;
     if (dateTxt) g.fillText(dateTxt, L.x0, sy + (L.sign - L.date) * 0.6);
     g.font = 'bold ' + L.sign + 'px ' + FONT;
-    var sign = '金包里　里長伯', sw = g.measureText(sign).width, sx = L.x1 - sw - (L.seal ? L.seal + 10 : 0);
+    var sign = JT ? JT.signer : '金包里　里長伯', sw = g.measureText(sign).width, sx = L.x1 - sw - (L.seal ? L.seal + 10 : 0);
     g.fillText(sign, sx, sy);
     if (imgs.chief) { var k = L.chief, cw = imgs.chief.width * k, ch = imgs.chief.height * k; g.imageSmoothingEnabled = false; g.drawImage(imgs.chief, sx - cw - 16, sy + L.sign + 6 - ch, cw, ch); g.imageSmoothingEnabled = true; }
     if (L.seal) {   // 紅印「里長伯印」
       var s = L.seal, x = L.x1 - s + 6, yy = sy + L.sign / 2 - s / 2;
       g.fillStyle = 'rgba(196,32,32,0.9)'; roundRect(g, x, yy, s, s, 10); g.fill();
       g.fillStyle = '#fff4e8'; g.font = 'bold ' + Math.round(s * 0.36) + 'px ' + FONT; g.textAlign = 'center';
-      g.fillText('里長', x + s / 2, yy + s * 0.1); g.fillText('伯印', x + s / 2, yy + s * 0.5);
+      var seal = JT && JT.seal ? JT.seal : ['里長', '伯印'];
+      g.fillText(seal[0], x + s / 2, yy + s * 0.1); g.fillText(seal[1], x + s / 2, yy + s * 0.5);
     }
     if (info.special && imgs.witness && imgs.witness.length) {   // 見證：一路上的朋友（縮小的走路圖）
       g.textAlign = 'left'; g.font = L.date + 'px ' + FONT; g.fillStyle = L.c_text;
       var wx = L.x0, wy = sy + L.sign + 24; g.fillText('見證：一路上的朋友', wx, wy);
       imgs.witness.forEach(function (im, i) { if (im) g.drawImage(im, wx + 300 + i * 52, wy - 10, 40, 40 * im.height / Math.max(1, im.width)); });
     }
-    if (imgs.medal) {   // 右下角：勳章小圖（G8 128 px）＋金屬名
-      g.drawImage(imgs.medal, 1236 - 120, 870 - 120, 120, 120);
-      g.textAlign = 'center'; g.font = 'bold 26px ' + FONT; g.fillStyle = L.c_text; g.fillText(info.metalName, 1236 - 60, 874);
+    if (imgs.medal) {
+      // 勳章小圖（G8 128 px）＋金屬名。v4.2.12 E3（老闆 2026-11-24「徽章會蓋住章印，移到其他空白處」）：原本在右下角 (1116,750) 壓到紅印，
+      //   勇者版壓到下方的山與雲 → 改放左下「日期正上方」的空白紙上（L.medal：中心 x、大小；底緣和日期隔 16 px 以上，跟著署名那一行的 sy 走）。
+      //   和字、里長伯、紅印、邊框花紋都留 16 px 以上（1152×648 畫面約 8 px）；tests/v4212_e3_cert_badge.test.js 量 24 個職業 × 最長名字。
+      var M = L.medal, my = sy - M.size - 48;
+      g.drawImage(imgs.medal, M.cx - M.size / 2, my, M.size, M.size);
+      g.textAlign = 'center'; g.font = 'bold 26px ' + FONT; g.fillStyle = L.c_text; g.fillText(info.metalName, M.cx, my + M.size + 4);
     }
   }
   function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -167,7 +174,7 @@
   function certCard(ctx, job, opts) {
     opts = opts || {};
     var G = ctx.G, st = G.state, info = R().jobInfo(job, G.data.jobs);
-    var c = st.certs && st.certs[job], dateTxt = R().dateText(c && c.d);
+    var c = st.certs && st.certs[job], dateTxt = R().dateText((c && c.d) || opts.d);   // v4.2.12 E2：opts.d＝只播畫面、不入帳時（破關後勇者特別版）寫今天的日期
     G.endingCards = (G.endingCards || []).concat(['cert:' + job]);
     return certImages(info).then(function (imgs) {
       if (ctx.skip) return;
@@ -284,15 +291,20 @@
       function now() { return au && !au.paused && au.currentTime >= HS.from ? au.currentTime : HS.from + (Date.now() - t0) / 1000; }
       var at = function (t, key, fn) { if (!fired[key] && now() >= t) { fired[key] = true; G.heroLog = (G.heroLog || []).concat([key]); fn(); } };
       var cardP = null;
+      // 大結局版＝打敗佛格時的職業（勇者）拿徽章（共用規則 awardFinalBossBadge）；破關後版＝里長伯舊路，發勇者徽章
+      function heroBadge() { if (post) R().awardBadge(st, 'hero', Date.now()); else R().awardFinalBossBadge(st, Date.now()); }
       (function tick() {
         if (over) return;
         if (ctx.skip) { finish(); return; }
         at(A.modulation, 'dawn', function () { if (!post && !st.lamps[R().DAWN]) { R().lightDawn(st); if (G.mapScene && G.mapScene.updateLamps) G.mapScene.updateLamps(); } stage.node.classList.add('merge'); });   // 大結局版：第六座燈座在轉調鈸點亮
         at(66, 'e4', function () { stage.show('assets/mv/mv_v16_e4.webp'); });
         at(69, 'night', function () { stage.show('assets/ending/ending_e3.png').night(true); if (!ctx.reduced) stage.node.classList.add('fireworks'); });
-        at(A.certOpen, 'cert', function () { R().awardCert(st, 'hero', Date.now(), !post); cardP = certCard(ctx, 'hero', { auto: (A.lastChord - A.certOpen - 7) * 1000 }); });
+        // v4.2.12 E1：勇者之證只在大結局版發（post＝破關後找里長伯的版本只發徽章，不再發證書）
+        // v4.2.12 E2（技術長裁定）：破關後版的「展開金色證書」畫面照舊播（老闆以前確認過的演出），只是不寫進存檔的證書資料
+        //   兩版都先展開證書（日期＝今天，opts.d），之後只有大結局版寫入 certs（certCard 同步讀日期，先後不影響畫面）
+        at(A.certOpen, 'cert', function () { cardP = certCard(ctx, 'hero', { auto: (A.lastChord - A.certOpen - 7) * 1000, d: R().dateKey(Date.now()) }); if (post) return; R().awardCert(st, 'hero', Date.now(), true); });
         at(A.vo, 'vo', function () { var l = ((G.data.dialogs || {}).D_END_HERO_VO || [])[0]; if (l) { stage.sub(l.text); try { J.Voice.sayLine({ line: l, dialogId: 'D_END_HERO_VO', index: 0, who: l.who, name: G.speaker(l.who).name, playerGender: st.player.gender, playerName: st.player.name }); } catch (e) { /* 忽略 */ } } });   // 自動播、字幕自動，不用點
-        at(A.lastChord - 6.6, 'medal', function () { stage.sub(''); if (ctx.cardClose) ctx.cardClose(); medalCard(ctx, 'hero', { auto: 5500 }); });
+        at(A.lastChord - 6.6, 'medal', function () { stage.sub(''); if (ctx.cardClose) ctx.cardClose(); heroBadge(); medalCard(ctx, 'hero', { auto: 5500 }); });
         at(A.lastChord - 4.4, 'title', function () { stage.card([((R().jobInfo('hero', G.data.jobs).title) || '傳說中的勇者')]); });
         at(A.tapHint, 'tap', function () { stage.card(['點一下繼續']); stage.node.addEventListener('click', finish, { once: true }); });
         if (now() >= HS.to + 1.5) { finish(); return; }
@@ -301,7 +313,8 @@
       function finish() {
         if (over) return; over = true;
         if (ctx.cardClose) ctx.cardClose();
-        if (!R().hasCert(st, 'hero')) R().awardCert(st, 'hero', Date.now(), !post);
+        if (!post && !R().hasCert(st, 'hero')) R().awardCert(st, 'hero', Date.now(), true);
+        heroBadge();
         R().heroTitle(st);
         if (au) { try { au.pause(); } catch (e) { /* 忽略 */ } }
         stage.card(null).sub('').night(false); stage.node.classList.remove('hero-h2', 'pillars', 'merge', 'fireworks');
@@ -337,8 +350,9 @@
       var G = c.G, st = G.state, job = st.player.job;
       return say(c, 'D_END_AWARD_1')
         .then(function () { R().awardCert(st, job, Date.now(), true); G.jingle('quest_clear', null, 'chest'); return certCard(c, job); })
-        .then(function () { J.UI.toast('勇者之證收進證書冊了'); return say(c, 'D_END_AWARD_2'); })
-        .then(function () { G.jingle('rare_item', null, 'chest'); return medalCard(c, job); })
+        .then(function () { J.UI.toast('勇者之證收好了！（手帳→收集冊→證書冊上方可以再看）'); return say(c, 'D_END_AWARD_2'); })
+        // v4.2.12 E1：打敗最後的頭目時的職業拿徽章（共用規則；v4.2.13 風魔王也呼叫 awardFinalBossBadge）
+        .then(function () { R().awardFinalBossBadge(st, Date.now()); G.jingle('rare_item', null, 'chest'); return medalCard(c, job); })
         .then(function () { return say(c, 'D_END_AWARD_3'); });
     },
     F7H: function (c) {
@@ -380,7 +394,7 @@
         return G.save();   // F11 自動存一次（大結局腳本 2.2）
       }).then(function () {
         G.refreshHud(); J.HUD.show(true);
-        return G.say('D_END_CERT_HINT', []);
+        return badgeHint(G);
       }).then(function () { var q = G.data.quests[R().END_Q2]; if (q && q.log_next) J.UI.toast('下一步：' + q.log_next, 6000); });
     }
   };
@@ -461,22 +475,33 @@
     })();
   }
 
+  /** v4.2.12 E1：D_END_CERT_HINT（寵物台詞，沒有預錄語音）改講徽章；id 照舊 */
+  function badgeHint(G) {
+    var hl = ((G.data.dialogs || {}).D_END_CERT_HINT || [])[0] || { who: 'pet', emotion: '平靜' };
+    return G.say('D_END_CERT_HINT', [], [Object.assign({}, hl, { text: '換成別的職業，再來找里長伯，可以再領一枚徽章喔！' })]);
+  }
   /** 破關後和里長伯說話（大結局腳本 5.5）：小頒獎／勇者特別版（破關後版）／平常的話 */
   function chiefTalk(G, npc, scene) {
     var R0 = R(), st = G.state, branch = R0.chiefBranch(st, G.data.jobs), job = st.player.job;
     G.lastChiefBranch = branch;   // 測試用
-    if (branch === 'idle' || branch === 'idle_hint') return G.say('D_END_CHIEF_IDLE', []).then(function () { if (branch === 'idle_hint') return G.say('D_END_CERT_HINT', []); });
+    if (branch === 'idle' || branch === 'idle_hint') return G.say('D_END_CHIEF_IDLE', []).then(function () {
+      if (branch === 'idle_hint') return badgeHint(G);
+    });
     if (running) return Promise.resolve();
     running = true;
     var ctx = { G: G, replay: false, reduced: reducedOf(G), female: st.player.gender === 'f', hero: branch === 'hero', skip: false };
     G.inEnding = true; G.endingReplay = false; J.HUD.prompt(null);   // 小頒獎、特別版：不算每日時間、不能存檔，結束時自動存檔（5.5 節）
     var p;
     if (branch === 'cert') {
-      p = G.say('D_END_CERT_1', [])
-        .then(function () { R0.awardCert(st, job, Date.now(), false); G.jingle('quest_clear', null, 'chest'); return certCard(ctx, job); })
+      // v4.2.12 E1：破關後找里長伯這條舊路保留（技術長裁定：佛格不能重打），但領到的是「徽章」，不再發證書（證書改成轉職就有）。
+      //   台詞照舊 id、句序不變（預錄語音對得上）：D_END_CERT_1 只播第 0 句「你換職業了！」（第 1 句講勇者之證，不播）；
+      //   D_END_CERT_2 第 1 句、D_END_CERT_HINT（寵物說的，沒有預錄語音）換成講徽章的字。v4.2.13 風魔王上線時這條路拿掉。
+      var DL = G.data.dialogs || {}, pet = function (l, t) { return Object.assign({}, l || { who: 'pet', emotion: '開心' }, { text: t }); };
+      var c1 = DL.D_END_CERT_1 || [], c2 = DL.D_END_CERT_2 || [];
+      p = G.say('D_END_CERT_1', [], [c1[0] || null].concat(c1.slice(1).map(function () { return null; })))
         .then(function () { return G.say('D_END_AWARD_2', []); })
-        .then(function () { G.jingle('rare_item', null, 'chest'); return medalCard(ctx, job); })
-        .then(function () { return G.say('D_END_CERT_2', []); });
+        .then(function () { R0.awardBadge(st, job, Date.now()); G.jingle('rare_item', null, 'chest'); return medalCard(ctx, job); })
+        .then(function () { return G.say('D_END_CERT_2', [], [c2[0] || null, pet(c2[1], '徽章收進手帳的「證書冊」了！在那個職業格子的右上角。')]); });
     } else {   // 'hero'：H0 → 海風公園 → H1 → H2 → H3 → 回原位
       ctx.stage = openStage(ctx);
       J.HUD.show(false);
@@ -517,6 +542,48 @@
     });
   }
 
-  J.Ending = { play: play, finalBoss: finalBoss, resumeWhenReady: resumeWhenReady, chiefTalk: chiefTalk, viewCert: viewCert, drawCert: drawCert,
+  /**
+   * v4.2.12 E4：畢業收集冊的主證書（勇者之證）：和 viewCert 同一支 drawCert、同一組圖（勇者＝★版底圖與字、E3 的小徽章位置、里長伯 2 倍），只回傳畫好的 canvas，
+   *   由 menus.js renderAlbum 放進冊子裡（不另寫一套畫證書的程式）。回傳 Promise<canvas>
+   */
+  function certCanvas(G, job) {
+    var info = R().jobInfo(job, G.data.jobs), st = G.state, c = st.certs && st.certs[job];
+    return certImages(info).then(function (imgs) { var cv = el('canvas', 'cert-canvas'); drawCert(cv, info, st.player.name, R().dateText(c && c.d), imgs); return cv; });
+  }
+
+  /**
+   * v4.2.12 E1：證書冊裡點一張轉職證書（state.jobCerts）：同 viewCert 的全螢幕版型、同一張紅框底圖 cert_v1_bg，
+   *   字換成轉職證書（EndingRules.JOB_CERT_TEXT：轉職證書／新的旅程開始了／恭喜你成為「○○」／金包里 慈護宮），不畫勳章、不寫破關用語。
+   *   右邊：有徽章才放徽章大圖＋名字；沒有就不放。補發的證書（舊存檔）日期寫「補發」。
+   */
+  function jobCertInfo(G, job) {
+    var R0 = R(), info = R0.jobInfo(job, G.data.jobs), JT = R0.JOB_CERT_TEXT;
+    return Object.assign({}, info, { special: false, jobCert: JT, body: JT.body(info.name), certBg: 'assets/ending/cert_v1_bg.webp' });
+  }
+  function viewJobCert(G, job) {
+    var R0 = R(), st = G.state, info = jobCertInfo(G, job), c = st.jobCerts && st.jobCerts[job];
+    var dateTxt = c && c.d ? R0.dateText(c.d) : R0.JOB_CERT_TEXT.reissued;
+    G.lastJobCertView = job;   // 測試用
+    return loadImg(info.certBg).then(function (bg) {
+      var cv = el('canvas', 'cert-canvas'); drawCert(cv, info, st.player.name, dateTxt, { bg: bg, medal: null, chief: null, witness: [] });
+      var x = el('button', 'cert-x', '×'); x.setAttribute('aria-label', '關閉');
+      var tip = el('div', 'cert-tip', '可以截圖留念喔！');
+      var win = el('div', 'cert-view job-cert' + (reducedOf(G) ? ' reduced' : ''));
+      win.appendChild(cv);
+      if (R0.hasBadge(st, job)) {
+        var medal = el('img', 'medal-img'); medal.alt = ''; medal.src = url(info.medalImg); medal.onerror = function () { medal.onerror = null; medal.src = url(info.icon128); };
+        var side = el('div', 'cert-side'); side.appendChild(medal); side.appendChild(el('div', 'medal-name', info.medalName)); side.appendChild(el('div', 'medal-line', info.medalLine));
+        win.appendChild(side);
+      }
+      win.appendChild(x); win.appendChild(tip);
+      var handle = J.UI.open(win, { modal: true, label: info.name + '的轉職證書', escClose: true, focus: x });
+      x.addEventListener('click', function () { handle.close(); });
+      document.body.classList.add('cert-viewing');
+      var mo = setInterval(function () { if (!document.body.contains(win)) { clearInterval(mo); document.body.classList.remove('cert-viewing'); } }, 300);
+      return handle;
+    });
+  }
+
+  J.Ending = { play: play, finalBoss: finalBoss, resumeWhenReady: resumeWhenReady, chiefTalk: chiefTalk, viewCert: viewCert, drawCert: drawCert, viewJobCert: viewJobCert, certCanvas: certCanvas,
     isRunning: function () { return running; }, TOWNS: TOWNS, FRIENDS: FRIENDS, HOME: { start: HOME_START, mid: HOME_MID, end: HOME_END }, LAYOUT: LAYOUT };
 })();

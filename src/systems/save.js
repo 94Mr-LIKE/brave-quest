@@ -191,6 +191,12 @@
     // v2.0 新經濟（67 號第五節）：v5 → v6（等級不變、照進度比例換算經驗值、金幣全部保留）；也要在補預設值之前
     if (EconMigrate.needs(s)) EconMigrate.migrate(s);
     EastMigrate.migrate(s);
+    // v4.2.12 E1：轉職證書補發（當過的職業都補，標「補發」）、舊 certs 的勳章換算成徽章 badges；只新增不刪；要在補預設值之前（規則在 EndingRules.backfill）
+    var ER = isNode ? require('./ending.js') : (window.JQ && window.JQ.EndingRules);
+    if (ER && ER.backfill) ER.backfill(s);
+    // v4.2.12 E4：畢業收集冊 album 補預設、清掉不認識的鍵（seen 只留認得的格 id、extra 只留風魔王的鍵）；不碰 certs／badges／titles／lamps；要在補預設值之前
+    var AL = isNode ? require('./album.js') : (window.JQ && window.JQ.Album);
+    if (AL && AL.repair) AL.repair(s);
     State.migrateAudio(s.settings);   // v0.9.3 語速：舊的預設 1 倍 → 新的預設「稍快」（要在補預設值之前）
     var defaults = State.createNewState(s.player && s.player.name, s.player && s.player.gender, s.createdAt || 0);
     State.fillDefaults(s, defaults);

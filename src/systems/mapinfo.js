@@ -306,6 +306,17 @@
     if (mon.final === true || (mon.final !== false && mon.subjects && mon.subjects.length >= 5)) return 'final';
     return 'boss';
   }
+  /**
+   * v4.2.12 E1：戰鬥實際要播的曲子。頭目有專屬曲就播專屬曲（老闆 2026-11-23：佛格改播做好的 final_king），其他照 battleBgm。
+   * battleBgm 本身不變（還是回 'final'），所以 isFinalBoss（每日時間檢查）不受影響。專屬曲的合成器退回寫在 music.js 的 fallbackOf。
+   * 怪物資料 battle_bgm 欄位優先；fob_king 的資料區塊由 tools/v42_apply.js 整段重建，所以對照表放這裡。
+   */
+  var BOSS_BGM = { fob_king: 'final_king' };
+  function battleTrack(mon, map) {
+    var k = battleBgm(mon, map);
+    if (k === 'battle') return k;
+    return (mon && (mon.battle_bgm || BOSS_BGM[mon.id])) || k;
+  }
 
   // ---------------------------------------------------------------- 怪物遊走、寵物站位
   /** 在遊走範圍內挑一個目標格（盡量離目前位置 2 格以上，讓怪物走遍整個範圍） */
@@ -681,7 +692,22 @@
     return { x: view.x + Math.min(view.w - 1, Math.floor(px / cssW * view.w)), y: view.y + Math.min(view.h - 1, Math.floor(py / cssH * view.h)) };
   }
 
-  var MapInfo = { stationLabelSpot: stationLabelSpot, stationLabelCandidates: stationLabelCandidates, stationLabelPick: stationLabelPick, stationShelterRect: stationShelterRect, stationLabelScale: stationLabelScale, LAMP_ART: LAMP_ART, lampArtKey: lampArtKey, STATUE_SPRITE: STATUE_SPRITE, STATUE_NAME: STATUE_NAME, shrineSpots: shrineSpots, shrineAt: shrineAt, plaqueSpots: plaqueSpots, landmarks: landmarks, landmarkAt: landmarkAt, placeLabels: placeLabels, tileFromMinimap: tileFromMinimap, ANIMAL_SAY: ANIMAL_SAY, animalSpecs: animalSpecs, animalTiles: animalTiles, awayTarget: awayTarget, REC_LEVEL: REC_LEVEL, recLevel: recLevel, levelText: levelText, nameWithLevel: nameWithLevel, innDialog: innDialog, innSpeaker: innSpeaker, innKeeperSprite: innKeeperSprite, innSpeakerSprite: innSpeakerSprite, innKeeperName: innKeeperName, SAFE_RADIUS: SAFE_RADIUS, safePoints: safePoints, inSafeZone: inSafeZone, upperCells: upperCells, rectHitsCells: rectHitsCells, signSpots: signSpots, SIGN_TEXT: SIGN_TEXT, SIGN_ABOVE_KEEPER: SIGN_ABOVE_KEEPER, SIGN_PLAQUES: SIGN_PLAQUES, SIGN_KIND: SIGN_KIND, bgmFor: bgmFor, battleBgm: battleBgm, MAP_BGM: MAP_BGM,
+  /**
+   * v4.2.12 E2 大頭目的開戰格（spawn.touch＝[[x,y],…]；M41 佛格、v4.2.13 風魔王共用）。
+   * 主角腳底像素 (px,py) 到最近一格開戰格腳底的位移 { dx, dy, x, y }（「最近」＝兩個方向較大的那個最小）；沒寫 touch → null（照舊用怪圖判斷）。
+   */
+  function touchDist(spawn, px, py, T) {
+    var cells = spawn && Array.isArray(spawn.touch) ? spawn.touch : null;
+    if (!cells || !cells.length) return null;
+    var best = null;
+    cells.forEach(function (c) {
+      var dx = c[0] * T + T / 2 - px, dy = (c[1] + 1) * T - py, d = Math.max(Math.abs(dx), Math.abs(dy));
+      if (!best || d < best.d) best = { d: d, dx: dx, dy: dy, x: c[0], y: c[1] };
+    });
+    return { dx: best.dx, dy: best.dy, x: best.x, y: best.y };
+  }
+
+  var MapInfo = { touchDist: touchDist, stationLabelSpot: stationLabelSpot, stationLabelCandidates: stationLabelCandidates, stationLabelPick: stationLabelPick, stationShelterRect: stationShelterRect, stationLabelScale: stationLabelScale, LAMP_ART: LAMP_ART, lampArtKey: lampArtKey, STATUE_SPRITE: STATUE_SPRITE, STATUE_NAME: STATUE_NAME, shrineSpots: shrineSpots, shrineAt: shrineAt, plaqueSpots: plaqueSpots, landmarks: landmarks, landmarkAt: landmarkAt, placeLabels: placeLabels, tileFromMinimap: tileFromMinimap, ANIMAL_SAY: ANIMAL_SAY, animalSpecs: animalSpecs, animalTiles: animalTiles, awayTarget: awayTarget, REC_LEVEL: REC_LEVEL, recLevel: recLevel, levelText: levelText, nameWithLevel: nameWithLevel, innDialog: innDialog, innSpeaker: innSpeaker, innKeeperSprite: innKeeperSprite, innSpeakerSprite: innSpeakerSprite, innKeeperName: innKeeperName, SAFE_RADIUS: SAFE_RADIUS, safePoints: safePoints, inSafeZone: inSafeZone, upperCells: upperCells, rectHitsCells: rectHitsCells, signSpots: signSpots, SIGN_TEXT: SIGN_TEXT, SIGN_ABOVE_KEEPER: SIGN_ABOVE_KEEPER, SIGN_PLAQUES: SIGN_PLAQUES, SIGN_KIND: SIGN_KIND, bgmFor: bgmFor, battleBgm: battleBgm, battleTrack: battleTrack, BOSS_BGM: BOSS_BGM, MAP_BGM: MAP_BGM,
     wanderTarget: wanderTarget, petSpot: petSpot, glowRgb: glowRgb, lightSpots: lightSpots, scaleMap: scaleMap, scalePoint: scalePoint, snapCell: snapCell,
     LEGACY_DIMS: LEGACY_DIMS, currentDims: currentDims, remapPoint: remapPoint, migrateCoords: migrateCoords,
     SIGN_CAM: SIGN_CAM, signCamPick: signCamPick, signCamOffset: signCamOffset, camEase: camEase };

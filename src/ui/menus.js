@@ -8,6 +8,15 @@
   function h() { return J.UI.h.apply(null, arguments); }
   function icon(it, id) { return h('span.icon', { html: J.Assets.domIcon(it.sprite || ('item_' + id), { size: 40, label: it.name, alt: '' }) }); }
   function closeBtn(fn) { return h('button.close.ghost', { onclick: fn, 'aria-label': '關閉' }, ['✕ 關閉']); }
+  /** v4.2.12 E4：風魔王格的風車（佔位圖，正式圖 v4.2.13）：沒拿到＝剪影、拿到＝彩色。用 createElementNS 組 SVG（不用 innerHTML） */
+  function windmill(got) {
+    var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'ph-svg'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    var blades = ['M50 50 L50 6 Q72 18 50 50Z', 'M50 50 L94 50 Q82 72 50 50Z', 'M50 50 L50 94 Q28 82 50 50Z', 'M50 50 L6 50 Q18 28 50 50Z'], color = ['#e85a4f', '#f2c14e', '#4aa3df', '#6cbf4a'];
+    blades.forEach(function (d, i) { var p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', got ? color[i] : 'currentColor'); svg.appendChild(p); });
+    var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', '8'); c.setAttribute('fill', got ? '#fffdf5' : 'currentColor'); svg.appendChild(c);
+    return svg;
+  }
 
   /** 誰能用（48 號 3.5）：通用「大家都能用」、專屬武器「○○專用」、其他列出能用的職業 */
   function whoCan(G, it) {
@@ -247,6 +256,7 @@
     var handle;
     // v3.0.1 ①收集冊（競品吸收清單第 1 項）：怪物名冊、諺語合成一頁「收集冊」（不多開分頁）；舊的 { tab: 'proverbs' } 打開收集冊的諺語
     var colSec = tab === 'proverbs' ? 'proverbs' : 'monsters';
+    var albumFrom = 'monsters';   // v4.2.12 E4：從哪一張卡進畢業收集冊（「← 回收集冊」回去那一張）
     if (tab === 'proverbs') tab = 'book';
     [['quests', '委託'], ['book', '收集冊'], ['lights', '五道光'], ['study', '學習紀錄'], ['daily', '每日小任務']].forEach(function (t) {
       tabs.appendChild(h('button', { role: 'tab', 'data-tab': t[0], onclick: function () { tab = t[0]; render(); } }, [t[1]]));
@@ -321,18 +331,23 @@
     function renderCollection() {
       if (!J.Collect) { if (colSec === 'proverbs') renderProverbs(); else renderBook(); return; }   // collect.js 沒載入（只測手帳的舊測試）：照舊顯示那一頁
       // v4.2 第 4b 批：大結局後證書冊打開（certsOpen；格數照 CERT_BOOK_RULE_4B 只數顯示的職業）
-      var certsOpen = !!(st.flags && st.flags.ending_done), book = certsOpen && J.EndingRules ? J.EndingRules.certBook(st, D.jobs) : null;
-      var sum = J.Collect.summary(st, D, { proverbs: window.PROVERBS || [], quizzes: window.PROVERB_QUIZ || [], world: window.WORLD, certsOpen: certsOpen, certBook: book });
+      // v4.2.12 E1：證書冊＝轉職證書（state.jobCerts），破關前就打開；徽章（badges）畫在格子右上角
+      var book = J.EndingRules && J.EndingRules.jobCertBook ? J.EndingRules.jobCertBook(st, D.jobs) : null, certsOpen = !!book;
+      // v4.2.12 E4：畢業收集冊（album）卡片加在最後；打開（破關後）時整個收集冊換成冊子那一層（renderAlbum），「← 回收集冊」回到卡片
+      var ab = albumBook();
+      if (colSec === 'album' && ab && ab.open) { renderAlbum(ab); return; }
+      var sum = J.Collect.summary(st, D, { proverbs: window.PROVERBS || [], quizzes: window.PROVERB_QUIZ || [], world: window.WORLD, certsOpen: certsOpen, certBook: book, album: ab });
       body.appendChild(h('p.collect-total', { text: '收集冊：一共收集 ' + sum.got + '／' + sum.total + (sum.left ? '，還差 ' + sum.left + ' 個' : '，全部完成！') }));
       var cards = h('div.collect-cards', { role: 'group', 'aria-label': '收集冊的種類' });
       sum.items.forEach(function (it) {
         var pct = it.total && !it.reserved ? Math.round(it.got / it.total * 100) : 0;
         cards.appendChild(h('button.collect-card' + (colSec === it.id ? '.selected' : '') + (it.reserved ? '.reserved' : ''), {
           'aria-pressed': String(colSec === it.id), 'data-sec': it.id,
-          'aria-label': it.name + '：' + (it.reserved ? '還沒開放' : it.got + '／' + it.total + '，' + J.Collect.leftText(it)),
-          onclick: function () { colSec = it.id; render(); }
+          'aria-label': it.name + '：' + (it.reserved ? '還沒開放' + (it.id === 'album' ? '，' + it.note : '') : it.got + '／' + it.total + '，' + J.Collect.leftText(it)) + (it.fresh ? '，有 ' + it.fresh + ' 個新拿到的' : ''),
+          onclick: function () { var go = it.id === 'album' && !it.reserved; if (go) albumFrom = colSec; colSec = it.id; render(); if (go) albumFocusTitle(); }
         }, [h('span.cc-icon', { text: it.icon, 'aria-hidden': 'true' }), h('b', { text: it.name }), h('span.cc-num', { text: it.reserved ? '🔒' : it.got + '／' + it.total }),
-          h('span.cc-bar', { 'aria-hidden': 'true' }, [h('i', { style: { width: pct + '%' } })]), h('span.small', { text: J.Collect.leftText(it) })]));
+          h('span.cc-bar', { 'aria-hidden': 'true' }, [h('i', { style: { width: pct + '%' } })]), h('span.small', { text: it.id === 'album' && it.reserved ? it.note : J.Collect.leftText(it) }),
+          it.fresh ? h('span.cc-new', { text: '新 ' + it.fresh, 'aria-hidden': 'true' }) : null]));
       });
       body.appendChild(cards);
       var cur = sum.items.filter(function (it) { return it.id === colSec; })[0] || sum.items[0];
@@ -355,8 +370,17 @@
     }
     // ---------- v4.2 第 4b 批：證書冊（大結局腳本 5.6）：「已領 N／M」、四組（見習／初級／中級／高級）；領過＝勳章小圖（G8 64 px）＋職業名＋金屬名＋日期，點開全螢幕證書；
     //   沒領過＝灰色剪影、不顯示金屬名、寫「轉職成○○後，再去找里長伯」；不顯示金屬統計、不排名
+    //   v4.2.12 E1：改成轉職證書——轉職過就亮（證書小圖＋職業名＋日期或「補發」），點開全螢幕轉職證書（J.Ending.viewJobCert）；
+    //   有徽章的格子右上角疊一個徽章小圖（G8 64 px 縮成 30 px）；沒轉過＝灰色＋「轉職成○○就能拿到」
     function renderCertBook(book) {
-      body.appendChild(h('p.collect-total', { text: '證書冊　已領 ' + book.got + '／' + book.shown }));
+      body.appendChild(h('p.collect-total', { text: '證書冊　已拿到 ' + book.got + '／' + book.shown + '　徽章 ' + book.slots.filter(function (s) { return s.badge; }).length + ' 枚' }));
+      // 已經領過的「勇者之證」（state.certs；破關那一張 e:1、舊版找里長伯領的）不能消失：畢業收集冊做好以前先在這裡放一排按鈕，點開照舊全螢幕
+      var heroCerts = J.Ending && st.certs ? book.slots.filter(function (s) { return st.certs[s.id]; }) : [];
+      if (heroCerts.length) {
+        var hc = h('div.hero-certs', { role: 'group', 'aria-label': '勇者之證' }, [h('span.small', { text: '勇者之證（破關紀念）：' })]);
+        heroCerts.forEach(function (s) { hc.appendChild(h('button', { text: '📜 ' + s.name, 'aria-label': s.name + '的勇者之證', onclick: function () { J.Ending.viewCert(G, s.id); } })); });
+        body.appendChild(hc);
+      }
       var grid = h('div.cert-book', { role: 'group', 'aria-label': '證書冊' });   // 4b 夜班修正 2：裡面有標題和按鈕，不是清單（role list 的子項只能是 listitem）
       var TIERS = [['novice', '見習'], ['basic', '初級'], ['inter', '中級'], ['adv', '高級']];
       TIERS.forEach(function (t) {
@@ -364,18 +388,138 @@
         if (!list.length) return;
         grid.appendChild(h('h4', { text: t[1] }));
         list.forEach(function (s) {
-          var img = h('img', { src: (J.Assets && J.Assets.resolveUrl(s.icon64)) || s.icon64, alt: '', width: 64, height: 64 });
+          var bg = 'assets/ending/cert_v1_bg.webp';   // 轉職證書一律用紅框底圖（勇者也是；金色底圖留給勇者之證）
+          var img = h('img.cert-thumb', { src: (J.Assets && J.Assets.resolveUrl(bg)) || bg, alt: '', width: 72, height: 48 });
           var kids = [img, h('b', { text: s.name })];
-          if (s.got) { kids.push(h('span.small', { text: s.metalName })); if (s.date) kids.push(h('span.small', { text: s.date.replace(/-/g, '/') })); }
-          else kids.push(h('span.small', { text: '轉職成' + s.name + '後，再去找里長伯' }));
+          if (s.badge) kids.push(h('img.cert-badge', { src: (J.Assets && J.Assets.resolveUrl(s.icon64)) || s.icon64, alt: '', width: 30, height: 30, title: s.medalName + '（' + s.medalLine + '）' }));
+          if (s.got) kids.push(h('span.small', { text: s.date ? s.date.replace(/-/g, '/') : '補發' }));
+          else kids.push(h('span.small', { text: '轉職成' + s.name + '就能拿到' }));
           grid.appendChild(h('button.cert-slot' + (s.got ? '.got' : '.locked') + (s.special ? '.hero' : ''), {
-            'data-job': s.id, 'aria-label': s.got ? s.name + '的勇者之證（' + s.metalName + '）' : s.name + '：還沒領',
-            disabled: !s.got, onclick: function () { if (s.got && J.Ending) J.Ending.viewCert(G, s.id); }
+            'data-job': s.id, 'aria-label': (s.got ? s.name + '的轉職證書' : s.name + '：還沒拿到轉職證書') + (s.badge ? '，有' + s.medalName + '（' + s.metalName + '）' : ''),
+            disabled: !s.got, onclick: function () { if (s.got && J.Ending && J.Ending.viewJobCert) J.Ending.viewJobCert(G, s.id); }
           }, kids));
         });
       });
       body.appendChild(grid);
     }
+    // ---------- v4.2.12 E4：畢業收集冊（老闆 2026-11-24 選 V3：一張畢業證書＋勳章綬帶；規格 gradbook_v3/spec.md）
+    //   資料＝J.Album.book（data/album.js）；主證書＝J.Ending.certCanvas（同一支 drawCert，勇者★版、E3 小徽章位置照舊）。
+    //   玩家名字只畫在 canvas 上；這一段全部用 h()／textContent 組，不用 innerHTML。放大看＝J.UI.open（焦點、Esc、Tab 留在彈窗裡、關掉回原格）。
+    function albumBook() { return J.Album && window.ALBUM ? J.Album.book(st, window.ALBUM, { jobs: D.jobs }) : null; }
+    function albumFocusTitle() { setTimeout(function () { var t = body.querySelector('#album-title'); if (t) t.focus(); panel.scrollTop = 0; }, 0); }
+    function albumUrl(p) { return (J.Assets && J.Assets.resolveUrl && J.Assets.resolveUrl(p)) || p; }
+    function newTag() { return h('span.tag-new', { text: '新！', 'aria-hidden': 'true' }); }
+    /** 格子裡的小圖（size 's' 格子／'l' 放大看）：勳章 128px 圖（放大看用大圖）、風魔王＝風車剪影、曙光燈亮／暗、稱號＝徽記 */
+    function albumArt(x, size) {
+      if (x.wind) return windmill(x.got);
+      if (x.kind === 'medal') {
+        var img = h('img.medal', { src: albumUrl(size === 'l' && x.got ? x.big : x.img), alt: '', width: 128, height: 128 });
+        if (size === 'l') img.onerror = function () { img.onerror = null; img.src = albumUrl(x.img); };
+        return img;
+      }
+      if (x.kind === 'lamp') return h('img.lamp', { src: albumUrl(x.got ? x.img : x.imgOff), alt: '', width: 16, height: 16 });
+      if (x.kind === 'title') return h('span.title-emblem' + (x.got ? '' : '.locked'), {}, [h('small', { text: '稱號' }), h('span', { text: x.got ? x.name : '？？？' })]);
+      return h('span.cert-ph', {}, [h('b', { text: '？？？' })]);
+    }
+    function renderAlbum(ab) {
+      panel.classList.add('album-mode');
+      var root = h('div.album-v3');
+      var back = h('button.album-back', { onclick: function () { colSec = albumFrom && albumFrom !== 'album' ? albumFrom : 'monsters'; render(); setTimeout(function () { var c = body.querySelector('[data-sec="album"]'); if (c) c.focus(); }, 0); } }, ['← 回收集冊']);
+      var toCerts = h('button.album-go.ghost', { onclick: function () { colSec = 'certs'; render(); setTimeout(function () { var c = body.querySelector('[data-sec="certs"]'); if (c) c.focus(); }, 0); } }, [h('span', { text: '🎖️', 'aria-hidden': 'true' }), ' 去證書冊 →']);
+      root.appendChild(h('div.album-head', {}, [back, h('h2', { id: 'album-title', tabindex: '-1', text: '畢業收集冊' }), toCerts]));
+      var total = h('p.album-total');
+      root.appendChild(total);
+      var grid = h('div.album-root');
+      root.appendChild(grid);
+      var by = {}; ab.items.forEach(function (x) { by[x.id] = x; });
+      function slot(sel, x, kids) {
+        return h(sel + (x.got ? '.is-got' : '.is-locked') + (x.isNew ? '.is-new' : ''), { type: 'button', 'data-id': x.id, 'aria-label': x.label, onclick: function (e) { openZoom(x.id, e.currentTarget); } },
+          kids.concat([x.isNew ? newTag() : null]));
+      }
+      // 主角：勇者之證（破關那個職業；勇者＝★版）。拿到清風獎狀後，後面多兩張斜疊的紙
+      var main = by.award_dawn, wind = by.award_wind;
+      var certBox = h('span.main-art', { 'aria-hidden': 'true' }, [main.got ? h('span.cert-wait', { text: '證書準備中…' }) : h('span.cert-ph.big', {}, [h('b', { text: '？？？' })])]);
+      if (main.got && J.Ending && J.Ending.certCanvas) J.Ending.certCanvas(G, main.job).then(function (cv) { certBox.textContent = ''; certBox.appendChild(cv); });
+      grid.appendChild(h('div.hero-cert', {}, [h('div.stack' + (wind.got ? '.has2' : ''), {}, [slot('button.main-cert', main, [certBox])])]));
+      grid.appendChild(h('p.cert-cap', {}, [h('b', { text: main.got && main.special ? '★ 勇者之證' : '勇者之證' }), h('span.sp', { text: '　' }),
+        h('span.tap', { text: main.got ? (main.dateText ? main.dateText + ' 領到' : '已拿到') : '還沒拿到' }), h('span.tap', { text: '・點一下放大' })]));
+      // 第二張獎狀（清風獎狀；v4.2.12 拿不到，剪影）
+      grid.appendChild(slot('button.second', wind, [h('span.art', { 'aria-hidden': 'true' }, [h('span.cert-ph' + (wind.got ? '.got' : ''), {}, [windmill(wind.got), h('span.ph-tag', { text: '圖還在畫' })])]),
+        h('span.tx', { 'aria-hidden': 'true' }, [h('b', { text: '第二張獎狀：' + (wind.got ? wind.name : '？？？') }), h('small', { text: wind.got ? wind.dateLine : wind.hint })])]));
+      // 印章列（稱號 4＋曙光燈）
+      var seals = h('div.seals');
+      ['title_dawn', 'title_legend', 'title_source', 'title_wind', 'lamp_dawn'].forEach(function (id) {
+        var x = by[id];
+        seals.appendChild(slot('button.stamp', x, [x.kind === 'lamp' ? h('span.art', { 'aria-hidden': 'true' }, [albumArt(x)]) : null,
+          h('span.sn', { 'aria-hidden': 'true', text: x.kind === 'lamp' ? x.short : x.shownName }), h('span.dt', { 'aria-hidden': 'true', text: x.dateLine })]));
+      });
+      var tg = ab.kinds.title.got + ab.kinds.lamp.got, tt = ab.kinds.title.total + ab.kinds.lamp.total;
+      grid.appendChild(h('section.seal-strip', { 'aria-label': '稱號印章' }, [h('h3', {}, [h('span.dot', { 'aria-hidden': 'true' }), '稱號印章　' + tg + '／' + tt]), seals]));
+      // 勳章綬帶（ENDING_AWARDS.order，風車徽章最後）
+      var row = h('div.medal-row');
+      ab.items.filter(function (x) { return x.kind === 'medal'; }).forEach(function (x) {
+        row.appendChild(slot('button.pinm', x, [h('span.art', { 'aria-hidden': 'true' }, [albumArt(x, 's')]),
+          h('span.lb', { 'aria-hidden': 'true' }, [x.shownName, h('small', { text: x.got ? (x.metalName || '已拿到') : '還沒拿到' })])]));
+      });
+      grid.appendChild(h('section.sash-wrap', { 'aria-label': '勳章綬帶' }, [h('div.sash-head', {}, [h('h3', { text: '🎗️ 勳章綬帶　' + ab.kinds.medal.got + '／' + ab.kinds.medal.total }),
+        h('span.small', { text: '當哪個職業打敗魔王，就拿哪一枚。' })]), h('div.sash', {}, [row])]));
+      body.appendChild(root);
+      albumTotal(total, ab);
+    }
+    function albumTotal(p, ab) {
+      p.textContent = '';
+      p.appendChild(document.createTextNode('已經收集　'));
+      p.appendChild(h('span.count-pill', { text: ab.got + '／' + ab.total }));
+      if (ab.fresh) { p.appendChild(document.createTextNode('，有 ' + ab.fresh + ' 個')); p.appendChild(h('b', { text: '新！' })); }
+    }
+    /** 看過之後：不重畫整頁（免得捲動跳掉、證書重畫），只更新格子的「新！」、讀屏名稱和總數 */
+    function albumRefreshNew() {
+      var ab = albumBook(); if (!ab) return;
+      ab.items.forEach(function (x) {
+        var b = body.querySelector('[data-id="' + x.id + '"]'); if (!b) return;
+        b.setAttribute('aria-label', x.label);
+        if (!x.isNew) { b.classList.remove('is-new'); var t = b.querySelector('.tag-new'); if (t) t.parentNode.removeChild(t); }
+      });
+      var p = body.querySelector('.album-total'); if (p) albumTotal(p, ab);
+    }
+    /** 放大看（spec 2.4）：大圖、名稱（勳章加金屬）、狀態（✓ 已拿到／🔒 還沒拿到）、日期、一句說明；沒拿到改寫怎麼拿。打開就算看過（seen＋存檔） */
+    function openZoom(id, trigger) {
+      var ab = albumBook(), x = ab && ab.items.filter(function (i) { return i.id === id; })[0];
+      if (!x) return;
+      if (J.Album.markSeen(st, id, window.ALBUM)) G.save();
+      var close = h('button.close.ghost', { 'aria-label': '關閉' }, ['✕ 關閉']);
+      var art = h('div.z-art' + (x.got ? '' : '.locked'), { 'aria-hidden': 'true' });
+      if (x.id === 'award_dawn' && x.got && J.Ending && J.Ending.certCanvas) { art.appendChild(h('span.cert-wait', { text: '證書準備中…' })); J.Ending.certCanvas(G, x.job).then(function (cv) { art.textContent = ''; art.appendChild(cv); }); }
+      else if (x.kind === 'award') art.appendChild(h('span.cert-ph.big' + (x.got ? '.got' : ''), {}, [x.wind ? windmill(x.got) : h('b', { text: '？？？' }), x.wind ? h('span.ph-tag', { text: '圖還在畫' }) : null]));
+      else art.appendChild(albumArt(x, 'l'));
+      var title = x.got || !x.wind ? (x.kind === 'award' && x.special ? '★ ' + x.name : x.name) : '還沒拿到的東西';
+      var kids = [h('div.z-top', {}, [close]), art,
+        h('div.z-name', { id: 'album-zname' }, [title, x.kind === 'medal' && x.metalName && (x.got || !x.wind) ? h('span.z-metal', { text: '（' + x.metalName + '）' }) : null]),
+        h('div.z-state' + (x.got ? '.got' : '.lock'), { text: x.got ? '✓ 已拿到' : '🔒 還沒拿到' })];
+      if (x.got) {
+        if (x.dateText) kids.push(h('div.z-date', { text: '拿到的日子：' + x.dateText }));
+        if (x.line) kids.push(h('p.z-line', { text: x.line }));
+        if (x.wind) kids.push(h('p.z-note', { text: '（正式圖還在畫，這裡先放剪影。）' }));
+      } else kids.push(h('p.z-line', { text: x.hint }));
+      var full = null;
+      if (x.id === 'award_dawn' && x.got && J.Ending && J.Ending.viewCert) {
+        full = h('button.primary.z-full', { onclick: function () { J.Ending.viewCert(G, x.job); } }, ['🖼️ 全螢幕看證書']);
+        kids.push(h('div.z-actions', {}, [full]));
+      }
+      var win = h('div.win.album-zoom', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'album-zname' }, kids);
+      var handle = J.UI.open(win, { focus: close, onClose: function () {
+        albumRefreshNew();
+        var again = body.querySelector('[data-id="' + id + '"]') || trigger;
+        if (again && again.focus) setTimeout(function () { again.focus(); }, 0);
+      } });
+      close.addEventListener('click', function () { handle.close(); });
+      var backdrop = win.parentNode;
+      if (backdrop && backdrop !== document.body) backdrop.addEventListener('click', function (e) { if (e.target === backdrop) handle.close(); });
+      G.albumZoom = id;   // 測試用
+      return handle;
+    }
+    // ---------- E4 END
+
     function claim(id) {
       var r = J.Bestiary.claim(st, D.monsters, id, D.maps);
       if (!r.ok) return;
@@ -390,6 +534,7 @@
     }
     function render() {
       Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); });
+      if (panel.classList) panel.classList.remove('album-mode');   // v4.2.12 E4：畢業收集冊那一層才加（renderAlbum）；只測手帳的舊測試用的假 DOM 沒有 classList
       body.innerHTML = '';
       if (tab === 'quests') {
         var j = J.QuestLog.journal(st, D.quests, D);

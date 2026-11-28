@@ -670,6 +670,17 @@ jq-nb { white-space: nowrap; }
 #hud .hud-card.hud-tuck { opacity: .15; transform: scale(.5); }
 #hud.hud-rm .hud-card, #hud.hud-rm .hud-buttons { transition: none; }
 @media (prefers-reduced-motion: reduce) { #hud .hud-card, #hud .hud-buttons { transition: none; } }
+/* ===== v4.2.12 E3（技術長定案：佛格王冠不被狀態列蓋住）BEGIN =====
+   主角在大頭目鏡頭範圍內（MapScene.bigBossClear：開戰格前 4 列、左右 5 格，沒有對話／選單／戰鬥）時，狀態卡、右上按鈕、小地圖除了原本的 .hud-fade／.mm-fade
+   再加 .hud-boss：更淡（只改透明度，不縮放、不位移；減少動態效果時不做過場）。狀態卡、小地圖照 .hud-fade／.mm-fade 不擋點擊；
+   右上按鈕照常能點，鍵盤 Tab 到任何一顆按鈕時整排恢復（:focus-within）。離開範圍或打開視窗就恢復。 */
+#hud .hud-card.hud-boss { opacity: .12; }
+#hud .hud-buttons.hud-boss { opacity: .2; }
+#hud .hud-buttons.hud-boss:focus-within { opacity: 1; }
+#hud .minimap.hud-boss { opacity: .15; }
+#hud.hud-rm .minimap { transition: none; }
+@media (prefers-reduced-motion: reduce) { #hud .minimap { transition: none; } }
+/* ===== v4.2.12 E3 END ===== */
 
 /* v2.0（老闆 2026-10-26）洞窟、迷宮不給小地圖：minimap.js 設 hidden（.minimap 本來是 display: flex，要蓋過去） */
 #hud .minimap[hidden] { display: none !important; }
