@@ -1509,4 +1509,48 @@ window.MONSTERS = {
   // ═══ v4.2.3 峭壁谷 MONSTERS END ═══
   // v4.2.3 M45 合歡山隧道洞窟的野外特殊頭目（不綁委託；老闆 2026-11-15「可以、照建議」：HP 2700、攻 86、打倒才拿得到合歡冰晶劍、打倒後不再出現、不加台詞）
   wxb_snowking: {"name":"冰晶雪球大王","sprite":"boss_wxb_snowking","level":5,"hp":10740,"bars":[10740,16120,21490],"atk":178,"subject":"混合","subjects":["英語","自然"],"q_levels":[2,4],"exp":2500,"gold":700,"drops":[{"item":"gear_hh_icesword","rate":1}],"boss":true,"final":false,"phases":3,"phase_q":2,"last_q_level":4,"ref_mobs":["wx_snow","fo_puff"],"battle_bg":"fogcave","desc":"雪球寶寶的大王。隧道裡的霧讓牠頭昏昏，一直坐在冰晶王座上，守著隧道深處的寶物。","wake":"冰晶雪球大王清醒了，把王冠上的冰晶擦亮，坐回王座打起瞌睡。"},
+  // ═══ v4.2.13 EB 風魔王（破關後隱藏頭目；M56 風魔王殿；技術長裁定 v4213 第 5～8 點）═══
+  //   名字只寫在這裡（老闆還沒定名，暫用的名字就是下面 name 這一欄）：對話框的名字讀這一欄（dialogs.js 不寫 SPEAKERS），台詞裡用 {mon:wind_king}（G.say 換字）。
+  //   final: false（不是最終頭目、不接結局、不寫 ending）；time_gate: true＝照佛格看每日時間（game.js isFinalBoss）；
+  //   battle_bgm＝專屬戰鬥曲（mapinfo.battleTrack）；rematch＝離開再進來可以重打，經驗金幣每次全額；first_rewards 只給第一次（game.js bvictory）。
+  //   dialog_after＝每次打贏都播（第一次 D_WIND_LAST）；dialog_after_first＝第一次接著播（D_WIND_END）；dialog_after_again＝重打打贏時取代 dialog_after（D_WIND_AGAIN_WIN）。
+  //   map_sprite_awake＝第一次打贏後地圖上改用第三型態（清醒）的圖（裁定第 8 點；地圖顯示由 EA 的 MapScene 讀）。
+  //   hp／bars／atk 由 tools/v4211_apply_bars.js 依 tools/data/v4211/bars_x50.csv 寫入（乙案：比曙光霧將高一級；說明見 NB3\v4213\EB\EB_說明.md）。
+  wind_king: {
+    "name": "風魔王‧蓋爾",
+    "sprite": "boss_wind_king",
+    "level": 5,
+    "hp": 76150,
+    "bars": [76150, 114230, 152300],
+    "atk": 442,
+    "exp": 15750,
+    "gold": 1200,
+    "subject": "混合",
+    "subjects": ["國語", "英語", "數學", "自然", "社會"],
+    "q_levels": [3, 4],
+    "boss": true,
+    "final": false,
+    "phases": 3,
+    "phase_q": 2,
+    "last_q_level": 4,
+    "untimed_bars": [3],
+    "drops": [],
+    "bar_sprites": { "2": "boss_wind_king_p2", "3": "boss_wind_king_p3" },
+    "phase_sprites": { "2": "boss_wind_king_p2", "3": "boss_wind_king_p3" },   // 和佛格一樣舊欄位也寫一份（多幀圖工具、動畫測試用 phase_sprites 認「怪物用到的圖」；戰鬥讀 bar_sprites）
+    "bar_dialogs": { "2": "D_WIND_P2", "3": "D_WIND_P3" },
+    "dialog_before": "D_WIND_MEET",
+    "dialog_after": "D_WIND_LAST",
+    "dialog_after_first": "D_WIND_END",
+    "dialog_after_again": "D_WIND_AGAIN_WIN",
+    "battle_bg": "cloudsea",
+    "battle_bgm": "wind_king",
+    "time_gate": true,
+    "rematch": true,
+    "first_rewards": { "title": "乘風的勇者", "award": "wind_award", "medal": "wind_medal" },
+    "map_sprite_awake": "boss_wind_king_p3",
+    "ref_mobs": ["fo_puff_s1", "fo_echo_s1", "fo_frost_s1", "fo_eraser_s1", "fo_umbrella_s1", "wxb_raincloud_s2", "mb_train_s2", "fob_balloon_s2", "ghb_civetboss_s2", "mnb_goldjaw_s2", "pib_ship_s2"],
+    "desc": "坐在雲上王座的風之王。雲和霧，都是它吹動的。",
+    "wake": "風魔王想起風是用來推雲的，把剩下的霧吹成了白雲。"
+  },
+  // ═══ v4.2.13 EB 風魔王 END ═══
 };

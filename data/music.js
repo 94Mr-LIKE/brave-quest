@@ -417,3 +417,17 @@ window.MUSIC = {
     tracks: f.tracks
   };
 })(window.MUSIC);
+/*
+ * v4.2.13 EB 破關後隱藏頭目「風魔王」專屬曲（老闆 2026-11-29 決戰曲「選A」；寫譜版 A v2：v4212/配樂/第5輪/寫譜版；遊戲版循環：v4213/配樂/wind_king_遊戲版，欄位照作曲家交接單）。
+ * 預錄音檔 assets/music/wind_king.m4a（77.96 秒，[0, 5.0) 只在第一次播，之後 5.0–77.96 循環）；預錄不能用時（file://、下載失敗）退回合成器，樂譜借用「最終戰」final（同 final_king 的寫法）。
+ */
+(function (M) {
+  var f = M.bgm.final;
+  M.bgm.wind_king = {
+    name: '隱藏頭目：風魔王（專屬曲）', key: 'B 小調', tempo: f.tempo, meter: f.meter, loop: true, fallbackOf: 'final',
+    audio: { file: 'assets/music/wind_king.m4a', seconds: 77.96, loopStart: 5.0, loopEnd: 77.96, gainDb: 0, lufs: -16.0 },
+    mood: '最終決戰：急促、緊張，法國號與弦樂主導的交響魔王戰',
+    origin: '預錄版為原創新曲（寫譜＋取樣音色庫，B 小調約 156 拍；法國號、弦樂主旋律，小號只在高潮且放中音域）；合成器退回時使用「最終戰」的原創樂譜。',
+    tracks: f.tracks
+  };
+})(window.MUSIC);

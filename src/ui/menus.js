@@ -410,7 +410,19 @@
     function albumUrl(p) { return (J.Assets && J.Assets.resolveUrl && J.Assets.resolveUrl(p)) || p; }
     function newTag() { return h('span.tag-new', { text: '新！', 'aria-hidden': 'true' }); }
     /** 格子裡的小圖（size 's' 格子／'l' 放大看）：勳章 128px 圖（放大看用大圖）、風魔王＝風車剪影、曙光燈亮／暗、稱號＝徽記 */
+    /** v4.2.13 EB：風魔王格的真圖。徽章＝美術圖（wind_art_ready 才用；讀不到退回風車 SVG）；清風獎狀＝drawCert 畫的獎狀（windCertCanvas）；稱號＝和其他稱號一樣的徽記 */
+    function windCertBox(x, cls) {
+      var box = h('span' + cls, {}, [h('span.cert-wait', { text: '獎狀準備中…' })]);
+      if (J.Ending && J.Ending.windCertCanvas) J.Ending.windCertCanvas(G, x.artReady ? x.certBg : x.certBgWait).then(function (cv) { box.textContent = ''; box.appendChild(cv); });
+      return box;
+    }
     function albumArt(x, size) {
+      if (x.wind && x.kind === 'medal' && x.got && x.artReady && x.img) {
+        var wimg = h('img.medal', { src: albumUrl(size === 'l' && x.big ? x.big : x.img), alt: '', width: 128, height: 128 });
+        wimg.onerror = function () { wimg.onerror = null; if (wimg.parentNode) wimg.parentNode.replaceChild(windmill(true), wimg); };
+        return wimg;
+      }
+      if (x.wind && x.kind === 'title') return h('span.title-emblem' + (x.got ? '' : '.locked'), {}, [h('small', { text: '稱號' }), h('span', { text: x.got ? x.name : '？？？' })]);
       if (x.wind) return windmill(x.got);
       if (x.kind === 'medal') {
         var img = h('img.medal', { src: albumUrl(size === 'l' && x.got ? x.big : x.img), alt: '', width: 128, height: 128 });
@@ -444,7 +456,7 @@
       grid.appendChild(h('p.cert-cap', {}, [h('b', { text: main.got && main.special ? '★ 勇者之證' : '勇者之證' }), h('span.sp', { text: '　' }),
         h('span.tap', { text: main.got ? (main.dateText ? main.dateText + ' 領到' : '已拿到') : '還沒拿到' }), h('span.tap', { text: '・點一下放大' })]));
       // 第二張獎狀（清風獎狀；v4.2.12 拿不到，剪影）
-      grid.appendChild(slot('button.second', wind, [h('span.art', { 'aria-hidden': 'true' }, [h('span.cert-ph' + (wind.got ? '.got' : ''), {}, [windmill(wind.got), h('span.ph-tag', { text: '圖還在畫' })])]),
+      grid.appendChild(slot('button.second', wind, [h('span.art', { 'aria-hidden': 'true' }, [wind.got ? windCertBox(wind, '.wind-cert') : h('span.cert-ph', {}, [windmill(false)])]),   // v4.2.13 EB：拿到＝清風獎狀（drawCert）
         h('span.tx', { 'aria-hidden': 'true' }, [h('b', { text: '第二張獎狀：' + (wind.got ? wind.name : '？？？') }), h('small', { text: wind.got ? wind.dateLine : wind.hint })])]));
       // 印章列（稱號 4＋曙光燈）
       var seals = h('div.seals');
@@ -490,7 +502,8 @@
       var close = h('button.close.ghost', { 'aria-label': '關閉' }, ['✕ 關閉']);
       var art = h('div.z-art' + (x.got ? '' : '.locked'), { 'aria-hidden': 'true' });
       if (x.id === 'award_dawn' && x.got && J.Ending && J.Ending.certCanvas) { art.appendChild(h('span.cert-wait', { text: '證書準備中…' })); J.Ending.certCanvas(G, x.job).then(function (cv) { art.textContent = ''; art.appendChild(cv); }); }
-      else if (x.kind === 'award') art.appendChild(h('span.cert-ph.big' + (x.got ? '.got' : ''), {}, [x.wind ? windmill(x.got) : h('b', { text: '？？？' }), x.wind ? h('span.ph-tag', { text: '圖還在畫' }) : null]));
+      else if (x.id === 'award_wind' && x.got) art.appendChild(windCertBox(x, '.wind-cert'));   // v4.2.13 EB：清風獎狀
+      else if (x.kind === 'award') art.appendChild(h('span.cert-ph.big', {}, [x.wind ? windmill(false) : h('b', { text: '？？？' })]));
       else art.appendChild(albumArt(x, 'l'));
       var title = x.got || !x.wind ? (x.kind === 'award' && x.special ? '★ ' + x.name : x.name) : '還沒拿到的東西';
       var kids = [h('div.z-top', {}, [close]), art,
@@ -499,7 +512,7 @@
       if (x.got) {
         if (x.dateText) kids.push(h('div.z-date', { text: '拿到的日子：' + x.dateText }));
         if (x.line) kids.push(h('p.z-line', { text: x.line }));
-        if (x.wind) kids.push(h('p.z-note', { text: '（正式圖還在畫，這裡先放剪影。）' }));
+        if (x.wind && x.kind === 'medal' && !x.artReady) kids.push(h('p.z-note', { text: '（正式圖還在畫，這裡先放風車圖案。）' }));   // v4.2.13 EB：只剩徽章等美術交件
       } else kids.push(h('p.z-line', { text: x.hint }));
       var full = null;
       if (x.id === 'award_dawn' && x.got && J.Ending && J.Ending.viewCert) {

@@ -222,3 +222,6 @@ body.cert-viewing .album-zoom { visibility: hidden; }
   .album-zoom .z-art canvas { max-height: 46vh; }
   .album-zoom .z-name { font-size: 24px; }
 }
+/* v4.2.13 EB：畢業收集冊的清風獎狀（drawCert 畫的 canvas）：第二張獎狀格、放大看 */
+.album-v3 .second .art .wind-cert canvas { display: block; width: 100%; height: auto; border-radius: 2px; }
+.album-zoom .z-art .wind-cert canvas { display: block; width: auto; max-width: 100%; max-height: 58vh; }

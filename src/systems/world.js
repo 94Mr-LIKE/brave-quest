@@ -148,6 +148,10 @@
         bar_sprites: m.bar_sprites ? Object.assign({}, m.bar_sprites) : null,
         bar_dialogs: m.bar_dialogs ? Object.assign({}, m.bar_dialogs) : null,
         ending: m.ending || null, ref_mobs: Array.isArray(m.ref_mobs) ? m.ref_mobs.slice() : null,
+        // v4.2.13 EB 風魔王（只加欄位，其他怪物沒寫＝null／false，行為不變）：專屬戰鬥曲、每日時間檢查、可重打、第一次的獎勵、打贏後的台詞、清醒後的地圖圖
+        battle_bgm: m.battle_bgm || null, time_gate: m.time_gate === true, rematch: m.rematch === true,
+        first_rewards: m.first_rewards ? Object.assign({}, m.first_rewards) : null,
+        dialog_after_first: m.dialog_after_first || null, dialog_after_again: m.dialog_after_again || null, map_sprite_awake: m.map_sprite_awake || null,
         desc: m.desc || '', wake: m.wake || ((m.name || id) + '清醒了，開心地跑走了。')
       };
     });
@@ -269,7 +273,7 @@
     });
   }
   /** v4.2：不是委託 id 的條件寫法認不認得（validate 用） */
-  var REQ_TOKEN_RE = /^(lost_items>=\d+|trial_lamps_all|puzzle\.P\d-\d|pl>=\d+|item:\w+|constellations_done|ending_done)$/;
+  var REQ_TOKEN_RE = /^(lost_items>=\d+|trial_lamps_all|puzzle\.P\d-\d|pl>=\d+|item:\w+|constellations_done|ending_done|east_done:\w+)$/;   // v4.2.13 EA：east_done:<key>
 
   /** 檢查資料彼此有沒有對上。回傳警告字串陣列 */
   function validate(data) {

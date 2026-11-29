@@ -145,6 +145,12 @@
     return { shown: ids.length, got: ids.filter(function (id) { return hasBadge(state, id); }).length };
   }
   /** 轉職證書上的字（不是破關用語）：大標、副標、勉勵（沿用 ENDING_AWARDS 每職業那一句 praise）、署名 */
+  /**
+   * v4.2.13 EB 清風獎狀（打敗風魔王第一次；畢業收集冊 album.extra.wind_award）上的字：drawCert 的轉職證書版型（jobCert）換字。
+   *   內文照劇情組企劃 5.3「謝謝你讓風魔王想起來：風會推雲、帶來雨水，還能幫大家曬米粉。」；名牌寫稱號「乘風的勇者」。
+   */
+  var WIND_CERT_TEXT = { title: '清 風 獎 狀', sub: '— 雲上的風，想起來了 —', signer: '雲上　風魔王殿', seal: ['風魔', '王殿'], nameplate: '乘風的勇者', color: '#2f9e86',
+    body: ['謝謝你讓風魔王想起來：', '風會推雲、帶來雨水，還能幫大家曬米粉。'] };
   var JOB_CERT_TEXT = { title: '轉 職 證 書', sub: '— 新的旅程開始了 —', signer: '金包里　慈護宮', seal: ['慈護', '宮印'], reissued: '補發',
     body: function (name) { return ['恭喜你成為「' + name + '」！', '繼續加油，一步一步變得更厲害！']; } };
   /**
@@ -220,11 +226,36 @@
    */
   function chiefBranch(state, jobs, A) {
     if (!(state && obj(state.flags) && state.flags.ending_done === true)) return null;
-    var job = state.player && state.player.job;
-    // v4.2.12 E1：看「徽章」（badges，或舊 certs 的勳章）；'cert' 這個分支名字照舊，但領到的是徽章（ending_flow.chiefTalk）
-    if (!hasBadge(state, job)) return job === 'hero' ? 'hero' : 'cert';
+    // v4.2.13 EB（技術長裁定 v4213 第 7 點，老闆「甚麼職業打敗，就拿甚麼徽章」）：「破關後換職業找里長伯領」那條路拿掉——
+    //   里長伯不再發徽章（'cert'／'hero' 不再回傳；ending_flow.chiefTalk 那兩段留著但走不到），徽章改成打敗風魔王時當下的職業拿（windVictory）。
+    //   已經領到的徽章不會消失（badges／certs 都不動）；里長伯照樣可以聊天：還沒拿齊＝'idle_hint'（提示去打風魔王），拿齊＝'idle'。
     var book = badgeBook(state, jobs, A);
     return book.got < book.shown ? 'idle_hint' : 'idle';
+  }
+
+  /**
+   * v4.2.13 EB 風魔王打贏（game.js bvictory 呼叫；firstWin 由呼叫的人在 QuestLog.onBossDefeated 之前用 state.bosses 判斷）：
+   *   每一次：當下職業拿冒險者勳章（awardFinalBossBadge；已有就不重發、日期不變）；當下是勇者 → 稱號「傳說中的勇者」（裁定第 7 點：打敗佛格或風魔王都給）
+   *   第一次（mon.first_rewards）：稱號「乘風的勇者」、畢業收集冊 album.extra.wind_award／wind_medal＝{ d: 'YYYY-MM-DD' }（已經有就不改日期）
+   *   回傳 { first, badge: { job, got }, legend（這次新拿到傳說中的勇者）, title（這次新拿到的稱號或 null）, award, medal（這次新收進冊子） }
+   */
+  function hasTitle(state, t) { return Array.isArray(state.titles) && state.titles.indexOf(t) >= 0; }
+  function windVictory(state, mon, firstWin, now, A) {
+    var out = { first: !!firstWin, badge: awardFinalBossBadge(state, now), legend: false, title: null, award: false, medal: false };
+    if (out.badge.job === 'hero') {
+      var hj = (awardsOf(A).jobs || {}).hero, ht = (hj && hj.title) || '傳說中的勇者';
+      if (!hasTitle(state, ht)) { addTitle(state, ht); out.legend = true; }
+    }
+    var fr = mon && mon.first_rewards;
+    if (firstWin && fr) {
+      if (fr.title && !hasTitle(state, fr.title)) { addTitle(state, fr.title); out.title = fr.title; }
+      if (!obj(state.album)) state.album = { seen: {}, extra: {} };
+      if (!obj(state.album.extra)) state.album.extra = {};
+      var ex = state.album.extra, d = dateKey(now);
+      if (fr.award && !obj(ex[fr.award])) { ex[fr.award] = { d: d }; out.award = true; }
+      if (fr.medal && !obj(ex[fr.medal])) { ex[fr.medal] = { d: d }; out.medal = true; }
+    }
+    return out;
   }
 
   /** 第六座燈座：結局後一直顯示；結局走進海風公園（F7 開始）時也顯示（opts.duringEnding） */
@@ -241,7 +272,7 @@
     awardCert: awardCert, endingCertJob: endingCertJob, needsResume: needsResume, afterFinalBoss: afterFinalBoss,
     lightDawn: lightDawn, finish: finish, heroTitle: heroTitle, flowSteps: flowSteps, chiefBranch: chiefBranch,
     dawnLampShown: dawnLampShown, lampDialog: lampDialog,
-    hasJobCert: hasJobCert, awardJobCert: awardJobCert, hasBadge: hasBadge, awardBadge: awardBadge, awardFinalBossBadge: awardFinalBossBadge,
+    WIND_CERT_TEXT: WIND_CERT_TEXT, hasJobCert: hasJobCert, awardJobCert: awardJobCert, hasBadge: hasBadge, awardBadge: awardBadge, awardFinalBossBadge: awardFinalBossBadge, windVictory: windVictory,
     jobCertBook: jobCertBook, badgeBook: badgeBook, backfill: backfill, JOB_CERT_TEXT: JOB_CERT_TEXT
   };
   if (typeof window !== 'undefined') { window.JQ = window.JQ || {}; window.JQ.EndingRules = Ending; }

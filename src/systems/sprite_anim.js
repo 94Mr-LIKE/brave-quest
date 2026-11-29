@@ -17,9 +17,9 @@
    * 沒腳的（飄動）：美術 2026-11-13 逐張看圖分類（C:\tmp\v422_motion\monster_motion.json 的 motion＝float，B 漂浮 34＋C 飛行 8＋D 貼地 25＝67 隻）。
    * 怪物 id（window.MONSTERS）；不在名單裡的怪物一律是有腳的（踏步，A 類 56 隻）。新增怪物要先分類，tests/v422_anim.test.js 會擋。
    */
-  var FLOAT_MONSTERS = toSet(['al_cloud', 'an_magpie', 'bat', 'dj_taro', 'ds_lychee', 'fo_echo', 'fo_echo_s1', 'fo_frost', 'fo_frost_s1', 'fo_puff', 'fo_puff_cave', 'fo_puff_s1', 'fo_umbrella', 'fo_umbrella_s1', 'fob_balloon', 'fob_balloon_s2', 'fob_gorgedragon', 'fob_king', 'fob_mist', 'fob_shadow_bat', 'fob_shadow_octo', 'fob_shadow_tree', 'fog_demon', 'fog_demon_s3', 'fog_octopus', 'gh_cone', 'gh_lantern', 'gh_lantern_f', 'gt_jade', 'gt_steam', 'ly_bubble', 'ly_kumquat', 'ly_mackerel', 'mb_floodgate', 'mb_floodgate_s3', 'mb_lantern', 'mb_lantern_s3', 'mb_train', 'mb_train_s2', 'mc_gondola', 'mc_vacuum', 'mn_cart', 'mn_dust', 'mn_lamp', 'mudslime', 'noise_bat', 'owl', 'pi_anchor', 'pi_milkfish', 'pi_octo', 'pi_parrot', 'pib_anchor', 'pib_ship', 'pib_ship_s2', 'seagull', 'tea_moth', 'tree_king', 'wisp', 'wx_rainbow', 'wx_snow', 'wx_thunder', 'wx_wave', 'wx_wave_e', 'wx_wind', 'wxb_raincloud', 'wxb_raincloud_s2', 'wxb_whale', 'wxb_whale_s3']);
+  var FLOAT_MONSTERS = toSet(['al_cloud', 'an_magpie', 'bat', 'dj_taro', 'ds_lychee', 'fo_echo', 'fo_echo_s1', 'fo_frost', 'fo_frost_s1', 'fo_puff', 'fo_puff_cave', 'fo_puff_s1', 'fo_umbrella', 'fo_umbrella_s1', 'fob_balloon', 'fob_balloon_s2', 'fob_gorgedragon', 'fob_king', 'fob_mist', 'fob_shadow_bat', 'fob_shadow_octo', 'fob_shadow_tree', 'fog_demon', 'fog_demon_s3', 'fog_octopus', 'gh_cone', 'gh_lantern', 'gh_lantern_f', 'gt_jade', 'gt_steam', 'ly_bubble', 'ly_kumquat', 'ly_mackerel', 'mb_floodgate', 'mb_floodgate_s3', 'mb_lantern', 'mb_lantern_s3', 'mb_train', 'mb_train_s2', 'mc_gondola', 'mc_vacuum', 'mn_cart', 'mn_dust', 'mn_lamp', 'mudslime', 'noise_bat', 'owl', 'pi_anchor', 'pi_milkfish', 'pi_octo', 'pi_parrot', 'pib_anchor', 'pib_ship', 'pib_ship_s2', 'seagull', 'tea_moth', 'tree_king', 'wisp', 'wx_rainbow', 'wx_snow', 'wx_thunder', 'wx_wave', 'wx_wave_e', 'wx_wind', 'wxb_raincloud', 'wxb_raincloud_s2', 'wxb_whale', 'wxb_whale_s3', 'wind_king']);
   /** 沒腳但貼地的（D 類：史萊姆、礦車、火車頭、船錨、章魚、魚…；FLOAT_MONSTERS 的子集）：只在 0～2 像素之間微浮（技術長依美術建議的折衷，等老闆看動圖確認） */
-  var GROUNDED = toSet(['dj_taro', 'ds_lychee', 'fob_shadow_octo', 'fob_shadow_tree', 'fog_octopus', 'gh_cone', 'gt_jade', 'gt_steam', 'ly_bubble', 'ly_kumquat', 'ly_mackerel', 'mb_floodgate', 'mb_floodgate_s3', 'mb_train', 'mb_train_s2', 'mc_vacuum', 'mn_cart', 'mudslime', 'pi_anchor', 'pi_milkfish', 'pi_octo', 'pib_anchor', 'pib_ship', 'pib_ship_s2', 'tree_king']);
+  var GROUNDED = toSet(['dj_taro', 'ds_lychee', 'fob_shadow_octo', 'fob_shadow_tree', 'fog_octopus', 'gh_cone', 'gt_jade', 'gt_steam', 'ly_bubble', 'ly_kumquat', 'ly_mackerel', 'mb_floodgate', 'mb_floodgate_s3', 'mb_train', 'mb_train_s2', 'mc_vacuum', 'mn_cart', 'mudslime', 'pi_anchor', 'pi_milkfish', 'pi_octo', 'pib_anchor', 'pib_ship', 'pib_ship_s2', 'tree_king', 'wind_king']);
 
   /** 飛行的（C 類 8 隻；FLOAT_MONSTERS 的子集）：只有多幀圖換格的速度不同（拍翅較快），程式的飄動和 B 類相同 */
   var FLYING = toSet(['an_magpie', 'bat', 'fob_shadow_bat', 'noise_bat', 'owl', 'pi_parrot', 'seagull', 'tea_moth']);
@@ -84,7 +84,15 @@
   function mobPhase(idx, period) { return (idx * 197) % period; }
 
   /** 多幀圖的動作分類：'step'（A 有腳）、'float'（B 漂浮）、'fly'（C 飛行）、'ground'（D 貼地） */
-  function animKind(id) { return motionOf(id) === 'step' ? 'step' : GROUNDED[id] === 1 ? 'ground' : FLYING[id] === 1 ? 'fly' : 'float'; }
+  /**
+   * v4.2.13 EB：頭目變身圖自己的動作分類（覆蓋怪物本身的分類；只在戰鬥換變身圖時用，戰鬥場景換變身圖時傳圖像 key）。
+   *   風魔王第一型態坐在王座上＝貼地（GROUNDED），第二、三型態站在龍捲上、王座只剩椅背＝漂浮（美術 r3 工程備註）。
+   */
+  var SPRITE_KIND = { boss_wind_king_p2: 'float', boss_wind_king_p3: 'float' };
+  function animKind(id, spriteKey) {
+    if (spriteKey && SPRITE_KIND[spriteKey]) return SPRITE_KIND[spriteKey];
+    return motionOf(id) === 'step' ? 'step' : GROUNDED[id] === 1 ? 'ground' : FLYING[id] === 1 ? 'fly' : 'float';
+  }
   /**
    * 多幀圖現在播第幾格（0 起算）。n＝格數；k＝這一格走了多少（0～1，沒在走傳 NaN）；phase＝錯開的毫秒。
    * 有腳：走路中 floor(k×n)（一格播一輪），其他時候並攏格；其他類：每 ANIM_MS 毫秒換一格，不論走或停。減少動態：有腳並攏、其他第 1 格。
@@ -125,7 +133,7 @@
   var SpriteAnim = {
     STEP_TILT: STEP_TILT, STEP_H: STEP_H, FLOAT_AMP: FLOAT_AMP, FLOAT_MIN: FLOAT_MIN, FLOAT_TOP: FLOAT_TOP, GROUND_TOP: GROUND_TOP, NPC_AMP: NPC_AMP, MOB_AMP: MOB_AMP,
     SHADOW_W: SHADOW_W, SHADOW_ALPHA: SHADOW_ALPHA, SHADOW_SHRINK: SHADOW_SHRINK,
-    FLOAT_MONSTERS: FLOAT_MONSTERS, GROUNDED: GROUNDED, motionOf: motionOf, grounded: grounded,
+    FLOAT_MONSTERS: FLOAT_MONSTERS, GROUNDED: GROUNDED, SPRITE_KIND: SPRITE_KIND, motionOf: motionOf, grounded: grounded,
     stepTilt: stepTilt, stepLift: stepLift, floatLift: floatLift, floatPeriod: floatPeriod, floatPhase: floatPhase,
     breath: breath, npcPeriod: npcPeriod, npcPhase: npcPhase,
     mobPeriod: mobPeriod, mobPhase: mobPhase, shadowWidth: shadowWidth, shadowScale: shadowScale,

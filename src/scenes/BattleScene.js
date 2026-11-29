@@ -165,7 +165,7 @@
       this.time.delayedCall(700, function () {
         if (!self.monster) return;
         self.phaseKey = key;
-        self.phaseAnim = n ? { n: n, f: 0, kind: J.SpriteAnim ? J.SpriteAnim.animKind(self.data_.mon.id) : 'float' } : null;
+        self.phaseAnim = n ? { n: n, f: 0, kind: J.SpriteAnim ? J.SpriteAnim.animKind(self.data_.mon.id, key) : 'float' } : null;   // v4.2.13 EB：變身圖可以有自己的分類（風魔王第二、三型態＝漂浮）
         self.swapTexture(n ? atk : tk, n ? 0 : undefined);
       });
       return true;

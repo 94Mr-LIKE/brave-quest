@@ -10134,6 +10134,24 @@ window.MAPS = {
         "to": "M43",
         "tx": 29,
         "ty": 1
+      },
+      {
+        "x": 24,
+        "y": 16,
+        "to": "M56",
+        "tx": 11,
+        "ty": 10,
+        "warp": true,
+        "requires": "east_done:pillar_M44",
+        "pillar_warp": true,
+        "hide_locked": true,
+        "portal": "wind",
+        "open_flag": "wind_portal_M44",
+        "open_dialog": "D_WIND_PORTAL_OPEN",
+        "open_banner": "光柱裡出現傳送陣了！",
+        "open_quest": "Q_POST_WIND",
+        "arrive_dialog": "D_WIND_HALL_ARRIVE",
+        "note": "v4.2.13 EA 光柱傳送陣（光柱正中央）→ M56 風魔王殿。條件＝走過光柱（east.done.pillar_M44）；沒達成時 pillar_warp＝不退回、不播鎖門台詞，照舊走 enterPillar；hide_locked＝條件沒達成不畫光圈。第一次開啟（open_flag 還沒記）先播 open_dialog＋open_banner、接下 open_quest，之後才會傳送。第一次進殿播 arrive_dialog"
       }
     ],
     "roadsigns": [],
@@ -10284,7 +10302,7 @@ window.MAPS = {
           17
         ]
       ],
-      "note": "四隻都打倒後走進光柱 → 稱號「曙光的源頭」，播 D_POST_END"
+      "note": "四隻都打倒後走進光柱 → 稱號「曙光的源頭」，播 D_POST_END；v4.2.13 接著光柱正中央 (24,16) 出現傳送陣（exits 的 pillar_warp 出口 → M56 風魔王殿）"
     }
   },
 
@@ -11121,6 +11139,140 @@ window.MAPS = {
         "y": 27,
         "r": 1.2,
         "color": "#a8dcff"
+      }
+    ]
+  },
+  // v4.2.13 EA 風魔王殿（M56）：M44 光柱正中央的傳送陣進來的小王殿（裁定 NB34213 _裁定與分工_v4213.md 第 3、4 節；24×14）
+  //   字元（castle 圖塊組）：~ 殿外雲海、# 雲石牆、* 王座兩側高台（擺設，擋）、K 王座＋風魔王（擋）、T 兩側風柱列（擋）、
+  //   S 王座前台階＝開戰格（可走）、c 紅金地毯（可走；回程傳送陣 (11,12)(12,12) 也是 c）、. 雲石地板、山屋小燈 (4,12) 的格子用 *（擋；validate_world 的圖例沒有 L）
+  M56: {
+    "name": "風魔王殿",
+    "type": "castle",
+    "level": 9,
+    "bgm": "castle",
+    "battle_bg": "cloudsea",
+    "tileset": "castle",
+    "real_ref": null,
+    "art_note": "破關後的隱藏頭目殿（v4.2.13；老闆 2026-11-23「光柱出現傳送陣，傳送到巨大的風魔王(坐在王座上)殿前，地圖不用大，直面BOSS」）：暴風雲中的灰石大殿，北邊正中一張 6×6 格的巨大紫石王座（風魔王坐在上面，程式畫）；王座兩側高台擺風柱、長旗、紙風車、風箏；兩側一列風柱；王座前 4 格台階、紅金地毯往南到回程傳送陣（光圈程式畫，背景只留圓形地紋）；西南角一盞山屋小燈。背景 assets/maps/bg_M56.webp 用美術 V2「風暴中的石殿」（老闆 2026-11-29 選定）。",
+    "rec_level": [
+      99,
+      99
+    ],
+    "grid": [
+      "~~####################~~",
+      "~~#******KKKKKK******#~~",
+      "~~#******KKKKKK******#~~",
+      "~~#******KKKKKK******#~~",
+      "~~#******KKKKKK******#~~",
+      "~~#******KKKKKK******#~~",
+      "~~#******KKKKKK******#~~",
+      "~~#T......SSSS......T#~~",
+      "~~#T......cccc......T#~~",
+      "~~#T......cccc......T#~~",
+      "~~#T......cccc......T#~~",
+      "~~#T......cccc......T#~~",
+      "~~#T*.....cccc......T#~~",
+      "~~####################~~"
+    ],
+    "exits": [
+      {
+        "x": 11,
+        "y": 12,
+        "to": "M44",
+        "tx": 24,
+        "ty": 19,
+        "warp": true,
+        "arrive_dialog": "D_WIND_BACK",
+        "arrive_if_boss": "wind_king",
+        "portal": "wind",
+        "portal_at": [
+          12,
+          12.5
+        ],
+        "note": "回程傳送陣（光圈程式畫）→ M44 光柱正南方；第一次打贏風魔王之後、第一次回到 M44 播 D_WIND_BACK"
+      },
+      {
+        "x": 12,
+        "y": 12,
+        "to": "M44",
+        "tx": 24,
+        "ty": 19,
+        "warp": true,
+        "arrive_dialog": "D_WIND_BACK",
+        "arrive_if_boss": "wind_king",
+        "portal": "wind",
+        "portal_at": [
+          12,
+          12.5
+        ],
+        "note": "回程傳送陣右格：裁定寫 (25,19)，但 (25,19) 離 M44 光柱出口 (24,16) 4 格，validate_world 出口雙向規則（warp 3 格內）過不了 → 和左格共用落點 (24,19)（v1.4.1 起允許兩格出口共用落點）"
+      }
+    ],
+    "roadsigns": [],
+    "start": {
+      "x": 11,
+      "y": 10,
+      "note": "進殿落點（M44 光柱傳送陣的落點，面向北看王座）；v4.2.13 INT 由 (11,11) 往北移到 (11,10)：一進殿電腦 1152×648 也看得到整隻風魔王含王冠；離回程傳送陣 (11,12) 2 格"
+    },
+    "npcs": [],
+    "spawns": [
+      {
+        "monster": "wind_king",
+        "count": 1,
+        "area": [
+          11,
+          7,
+          1,
+          1
+        ],
+        "boss": true,
+        "quest": "Q_POST_WIND",
+        "rematch": true,
+        "map_scale": 1,
+        "dx": 16,
+        "dy": -32,
+        "touch": [
+          [
+            10,
+            7
+          ],
+          [
+            11,
+            7
+          ],
+          [
+            12,
+            7
+          ],
+          [
+            13,
+            7
+          ]
+        ],
+        "again_dialog": "D_WIND_AGAIN",
+        "again_no_dialog": "D_WIND_AGAIN_NO",
+        "note": "風魔王坐在王座上（v4.2.13 裁定第 3 節第 8 條、第 4 節）：地圖上用戰鬥大圖原尺寸（map_scale 1＝221×224，約 7 格高；v4.2.13 INT 由 map_h 192 改：背景王座照原尺寸畫，192 高時背景王座的椅背與扶手會從風魔王圖邊緣露出來、看起來像兩張椅子）；area 放在可走的開戰格 (11,7)，dy −32 讓腳底對齊王座底（y6 下緣），dx 16 讓圖左右置中在 x12 左緣（同 v4.2.12 E2 佛格的做法；裁定寫的 [11,6] 是王座擋格，validate_world／check_reachability 要求頭目位置走得到）。quest＝Q_POST_WIND（第一次打倒時自動完成；validate_world 要求頭目委託綁 spawn）；rematch:true＝不看 state.bosses、也不看委託進行中，離開再進來回到王座；打贏過以後地圖上改畫怪物資料的 map_sprite_awake（第三型態清醒圖；v4.2.13 INT 統一成這一個欄位），碰到開戰格先播 again_dialog（再比一次／下次再來）"
+      }
+    ],
+    "chests": [],
+    "landmarks": [
+      {
+        "name": "風魔王殿",
+        "area": [
+          0,
+          0,
+          24,
+          14
+        ]
+      }
+    ],
+    "lights": [],
+    "heal_points": [
+      {
+        "x": 4,
+        "y": 12,
+        "kind": "lodge_lamp",
+        "note": "山屋小燈（回復、存檔）：西南角，燈那一格擋（格子 *）；程式畫"
       }
     ]
   }

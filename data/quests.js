@@ -2549,4 +2549,50 @@ window.QUESTS = {
     "dialog_end": "D_POST_END"
   },
   // ═══ v4.2 第 4c 批 QUESTS END ═══
+  // v4.2.13 EA 破關後隱藏頭目：風魔王（裁定 NB3\v4213\00_裁定與分工_v4213.md 第 3 節第 3 條；企劃 04_企劃_風魔王.md 2.1）
+  //   M44 光柱傳送陣第一次開啟時由 east_fx.portalOpen 接下（不從 NPC 接；auto_accept 只表示「沒有人發」，進 M56 時若還是可接也會接）；
+  //   第一次打倒風魔王時由 QuestLog.onBossDefeated 自動完成（kind boss、boss wind_king、沒有 finish；M56 的 spawn 綁 quest），完成對話＝回到殿上的 D_WIND_HALL_AFTER。
+  //   任務指引：還不在 M56 時指 guide_via（M44 光柱正中央的傳送陣），進殿後指王座前的開戰格（spawn.touch）。獎勵由風魔王本身給（經驗金幣每次全額、first_rewards 第一次）
+  Q_POST_WIND: {
+    "title": "風從哪裡來",
+    "giver": "fog_kid",
+    "map": "M56",
+    "kind": "boss",
+    "goal": "休息好以後，走進光柱、踩上傳送陣，去找風魔王。",
+    "log_next": "風魔王想起來了：風是用來推雲的！",
+    "subject": "混合",
+    "subjects": [
+      "國語",
+      "英語",
+      "數學",
+      "自然",
+      "社會"
+    ],
+    "units": [],
+    "count": null,
+    "level_range": [
+      3,
+      4
+    ],
+    "hunt": null,
+    "boss": "wind_king",
+    "boss_map": "M56",
+    "auto_accept": true,
+    "guide_via": {
+      "map": "M44",
+      "x": 24,
+      "y": 16
+    },
+    "requires": [
+      "Q_POST_3"
+    ],
+    "reward": {
+      "exp": 0,
+      "gold": 0,
+      "item": null,
+      "light": null
+    },
+    "dialog_start": "D_WIND_PORTAL_OPEN",
+    "dialog_end": "D_WIND_HALL_AFTER"
+  },
 };

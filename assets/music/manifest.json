@@ -9,7 +9,7 @@
  },
  "soundfont": "GeneralUser GS v2.0.3（GeneralUser GS License v2.0）",
  "loopNote": "BGM：用 AudioBufferSourceNode.loop=true，loopStart／loopEnd 用下面的秒數（或 *Sample ÷ sampleRate）。前段 [0, loopStart) 只在第一次播放。",
- "totalBytes": 15245440,
+ "totalBytes": 16512753,
  "songs": [
   {
    "id": "title",
@@ -269,6 +269,31 @@
    "file": "final_king.m4a",
    "renderGainDb": 4.3,
    "source": "music_lab/c/build/extra/final_king.m4a"
+  },
+  {
+   "id": "wind_king",
+   "name": "隱藏頭目：風魔王（專屬曲）",
+   "kind": "bgm",
+   "codec": "AAC-LC 128kbps",
+   "sampleRate": 44100,
+   "channels": 2,
+   "seconds": 77.96,
+   "loop": true,
+   "loopStart": 5.0,
+   "loopEnd": 77.96,
+   "loopStartSample": 220500,
+   "loopEndSample": 3438036,
+   "lufs": -16.0,
+   "truePeakDb": -2.4,
+   "lra": 3.3,
+   "targetLufs": -16.0,
+   "gainDb": 0,
+   "gainCappedByTruePeak": false,
+   "bytes": 1267313,
+   "tempo": 156.0,
+   "file": "wind_king.m4a",
+   "renderGainDb": 5.64,
+   "source": "v4213/配樂/wind_king_遊戲版/wind_king.m4a（寫譜版 A v2，一代 build_all.process 遊戲版流程）"
   },
   {
    "id": "victory",

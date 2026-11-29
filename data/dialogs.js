@@ -79,6 +79,7 @@ window.SPEAKERS = {
   fo_echo: "喂喂回音霧",
   fob_mist: "山嵐霧精",
   fob_king: "遺忘霧王‧佛格",
+  wind_king: "{mon:wind_king}",   // v4.2.13 EB 風魔王：名字只寫在 monsters.js wind_king.name，這裡用 {mon:wind_king}（G.speaker／G.say 換成怪物名字）
   // ═══ v4.2 第 4a 批 SPEAKERS END ═══
   // ═══ v4.2 第 4c 批 SPEAKERS BEGIN（tools/v42_apply.js 每次整段重建）═══
   tao_fisher: "蘭嶼的漁夫",
@@ -5804,4 +5805,253 @@ window.DIALOGS = {
     }
   ],
   // ═══ v4.2 第 4c 批 DIALOGS END ═══
+  // ═══ v4.2.13 EB 風魔王 DIALOGS BEGIN（劇情組 NB3/v4212/隱藏頭目/05_對話腳本_風魔王.md 版本 A：15 個 id、43 句，照抄）═══
+  // 名字只寫在 monsters.js wind_king.name：說話者 wind_king 不寫進 SPEAKERS（G.speaker 讀怪物名字）；台詞裡的 {mon:wind_king} 由 G.say 換成怪物名字。
+  // D_WIND_P3 第 2 句採用「第 3 條血不計時」版（monsters.js untimed_bars:[3]）；D_WIND_PORTAL_ASK 依技術長裁定第 2 點不播（踩不踩由孩子自己走），先留資料。
+  D_WIND_PORTAL_OPEN: [
+    {
+      "who": "narrator",
+      "emotion": "神祕",
+      "text": "一陣大風，從光柱上面吹下來。"
+    },
+    {
+      "who": "narrator",
+      "emotion": "神祕",
+      "text": "光柱的地上，亮起一個傳送陣。"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "驚訝",
+      "text": "這陣風……把雲和霧都推著走！"
+    },
+    {
+      "who": "pet",
+      "emotion": "平靜",
+      "text": "先回小燈休息，準備好再踩傳送陣吧！"
+    }
+  ],
+  D_WIND_PORTAL_ASK: [
+    {
+      "who": "narrator",
+      "emotion": "神祕",
+      "text": "要踩上傳送陣嗎？"
+    }
+  ],
+  D_WIND_HALL_ARRIVE: [
+    {
+      "who": "narrator",
+      "emotion": "神祕",
+      "text": "這裡是雲上的風魔王殿。"
+    },
+    {
+      "who": "pet",
+      "emotion": "驚訝",
+      "text": "好大的王座！上面坐著一位大王！"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "擔心",
+      "text": "風好大……霧都是從這裡吹出去的。"
+    }
+  ],
+  D_WIND_MEET: [
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "哈哈！小勇者，你們來啦！"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "平靜",
+      "text": "我是{mon:wind_king}。雲和霧，都是我吹動的。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "擔心",
+      "text": "霧王好難過，我就把霧吹到全臺灣。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "擔心",
+      "text": "分一分，就不會那麼重了吧？"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "擔心",
+      "text": "可是霧飄到哪裡，大家就忘記東西……"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "神祕",
+      "text": "忘記？我……我也想不起來了。"
+    },
+    {
+      "who": "pet",
+      "emotion": "開心",
+      "text": "我們一起答題，幫風魔王想起來！"
+    }
+  ],
+  D_WIND_P2: [
+    {
+      "who": "narrator",
+      "emotion": "驚訝",
+      "text": "風魔王站起來了！王座旁捲起大旋風！"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "擔心",
+      "text": "風是用來做什麼的？我想不起來……"
+    },
+    {
+      "who": "pet",
+      "emotion": "驚訝",
+      "text": "站穩喔！一題一題慢慢來！"
+    }
+  ],
+  D_WIND_P3: [
+    {
+      "who": "narrator",
+      "emotion": "平靜",
+      "text": "灰灰的霧，從風魔王身上被吹散了。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "平靜",
+      "text": "風……會把雨雲推到田裡……"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "平靜",
+      "text": "這一段不計時，慢慢想喔。"
+    }
+  ],
+  D_WIND_LAST: [
+    {
+      "who": "wind_king",
+      "emotion": "驚訝",
+      "text": "想起來了！風不是用來吹霧的！"
+    },
+    {
+      "who": "hero",
+      "emotion": "開心",
+      "text": "風會推雲、轉風車，還能曬米粉！"
+    }
+  ],
+  D_WIND_END: [
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "秋天的九降風，幫新竹把米粉吹乾。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "冬天的東北季風，翻過山變成落山風。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "平靜",
+      "text": "我是推雲的風，不是送霧的風。"
+    },
+    {
+      "who": "narrator",
+      "emotion": "開心",
+      "text": "風魔王深深吸一口氣，輕輕一吹——"
+    },
+    {
+      "who": "narrator",
+      "emotion": "開心",
+      "text": "臺灣上空剩下的霧，都變成了白雲。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "謝謝你們。以後我會好好推雲的！"
+    },
+    {
+      "who": "narrator",
+      "emotion": "開心",
+      "text": "你得到稱號「乘風的勇者」！"
+    },
+    {
+      "who": "narrator",
+      "emotion": "開心",
+      "text": "「清風獎狀」和「風車徽章」收進畢業收集冊了！"
+    }
+  ],
+  D_WIND_HALL_AFTER: [
+    {
+      "who": "wind_king",
+      "emotion": "平靜",
+      "text": "傳送陣開好了，回曙光源頭吧。"
+    },
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "想再比一次，隨時來找我！"
+    }
+  ],
+  D_WIND_BACK: [
+    {
+      "who": "narrator",
+      "emotion": "開心",
+      "text": "光柱旁，吹來一陣涼涼的風。"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "開心",
+      "text": "雲在動了！是風魔王在輕輕推呢。"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "平靜",
+      "text": "風、雲和霧，原來是好朋友。"
+    },
+    {
+      "who": "pet",
+      "emotion": "開心",
+      "text": "下次看到雲在動，就是風魔王在打招呼！"
+    }
+  ],
+  D_WIND_AGAIN: [
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "小勇者又來啦！要再比一次嗎？"
+    }
+  ],
+  D_WIND_AGAIN_NO: [
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "好！我會好好推雲，等你喔。"
+    }
+  ],
+  D_WIND_AGAIN_WIN: [
+    {
+      "who": "wind_king",
+      "emotion": "開心",
+      "text": "好厲害！你又變強了！"
+    }
+  ],
+  D_WIND_TEST_SIGN: [
+    {
+      "who": "narrator",
+      "emotion": "平靜",
+      "text": "測試模式：直接去風魔王殿。"
+    }
+  ],
+  D_FOG_KING_APPROACH: [
+    {
+      "who": "narrator",
+      "emotion": "神祕",
+      "text": "山頂的岩台上，有一張霧做的大王座。"
+    },
+    {
+      "who": "fog_kid",
+      "emotion": "擔心",
+      "text": "霧王坐在那裡……我們慢慢走過去。"
+    }
+  ],
+  // ═══ v4.2.13 EB 風魔王 DIALOGS END ═══
 };

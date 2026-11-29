@@ -59,6 +59,8 @@
       } else {
         x.name = it.name; x.metalName = it.metalName || ''; x.hint = it.hint || ''; x.line = it.line || '';
         x.img = it.img || null; x.imgOff = it.img_off || null; x.short = it.short || null;
+        x.big = it.big || null; x.certBg = it.cert_bg || null; x.certBgWait = it.cert_bg_wait || null;   // v4.2.13 EB 風魔王格的真圖
+        if (it.wind) x.artReady = A.wind_art_ready === true;
       }
       if (it.kind === 'award' && it.src && it.src.type === 'endingCert' && endJob) {
         var ci = R.jobInfo(endJob, o.jobs, o.awards); x.job = endJob; x.special = ci.special; x.jobName = ci.name;

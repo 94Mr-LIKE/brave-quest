@@ -399,7 +399,17 @@
     else if (G.npcIndex[who]) { sprite = G.npcIndex[who].npc.sprite; name = name || G.npcIndex[who].npc.name || who; }
     else if (G.data.monsters[who]) { sprite = G.data.monsters[who].sprite; name = name || G.data.monsters[who].name; }
     if (name === null) name = who;
-    return { name: J.UI.fill(name, G.state && G.state.player.name), sprite: sprite };
+    return { name: J.UI.fill(G.fillMon(name), G.state && G.state.player.name), sprite: sprite };
+  };
+  /**
+   * v4.2.13 EB：台詞與說話者名字裡的 {mon:<怪物 id>} 換成怪物名字（風魔王的名字老闆還沒定，只寫在 monsters.js wind_king.name 一處；
+   *   dialogs.js 的 SPEAKERS／台詞、voices.js 的 name 都寫 {mon:wind_king}）。沒有這個怪物就保留原字。
+   */
+  G.fillMon = function (text) {
+    var s = String(text == null ? '' : text);
+    if (s.indexOf('{mon:') < 0) return s;
+    var M = (G.data && G.data.monsters) || {};
+    return s.replace(/\{mon:([a-z0-9_]+)\}/g, function (all, id) { return M[id] && M[id].name ? M[id].name : all; });
   };
 
   /** 播放 dialogs.js 的一段對話；找不到時用 fallback 句子 */
@@ -407,6 +417,8 @@
     var D = G.data.dialogs || {};
     // v4.2.3 only：和 D[id] 句序對齊的句子（不播的句子放 null；例：委託進行中只播開始對話的一句），語音鍵照原句序
     var lines = (id && D[id]) ? (only || D[id]) : (fallback || []);
+    // v4.2.13 EB：{mon:wind_king}（INT：只有真的有 {mon:} 的對話才複製一份，其他對話照舊直接傳原本那一段資料——v423_quest_progress_taigi 比的是同一份資料）
+    if (lines.some(function (l) { return l && typeof l.text === 'string' && l.text.indexOf('{mon:') >= 0; })) lines = lines.map(function (l) { return l && typeof l.text === 'string' && l.text.indexOf('{mon:') >= 0 ? Object.assign({}, l, { text: G.fillMon(l.text) }) : l; });
     G.busy = true;
     var s = G.state.settings;
     return J.UI.dialog(lines, {
@@ -1440,6 +1452,9 @@
   // ---------------------------------------------------------------- 戰鬥
   /** 最終頭目：五科輪流出題、或在最高等級地圖的頭目（和最終頭目 BGM 同一個判斷） */
   G.isFinalBoss = function (mon, map) { return !!(mon && mon.boss && J.MapInfo.battleBgm(mon, map) === 'final'); };
+  // v4.2.13 EB：time_gate: true 的頭目（風魔王：不是最終頭目、不接結局、戰鬥曲也不是「最終戰」，但一場約 12–15 分鐘）也跑每日時間檢查（技術長裁定 v4213 第 5 點）。
+  //   上面原本的判斷（佛格、五科輪流的最終頭目）一行不動，這裡包一層加上 time_gate
+  (function (base) { G.isFinalBoss = function (mon, map) { return !!(mon && mon.boss && mon.time_gate === true) || base(mon, map); }; })(G.isFinalBoss);
 
   /**
    * v0.9.3（老闆核准）最終頭目和每日時間上限：進場前看今天還剩多少時間。
@@ -1907,9 +1922,22 @@
     if (vt.friend) lines.push('拿到「' + mon.name + '」的怪物朋友卡！');
     G.bmsg(lines.join('　'));
     G.refreshHud();
+    // v4.2.13 EB 風魔王（first_rewards）：第一次（onBossDefeated 之前看 bosses）另外給稱號、清風獎狀、風車徽章；每次都給當下職業的勳章（裁定第 7 點）。
+    //   經驗、金幣上面已經照一般流程全額給了（重打也一樣）。存檔在下面的 G.save()：畢業收集冊多了東西 → G.albumNotice 跳「收進畢業收集冊了！」
+    var firstWin = !st.bosses[mon.id], windR = null;
+    if (mon.first_rewards && J.EndingRules && J.EndingRules.windVictory) {
+      windR = J.EndingRules.windVictory(st, mon, firstWin, Date.now());
+      var wl = [];
+      if (windR.title) wl.push('稱號「' + windR.title + '」');
+      if (windR.award || windR.medal) wl.push('「清風獎狀」「風車徽章」收進畢業收集冊了');
+      if (windR.badge.got) wl.push('拿到' + ((G.data.jobs[windR.badge.job] || {}).name || windR.badge.job) + '的冒險者勳章');
+      if (windR.legend) wl.push('稱號「傳說中的勇者」');
+      if (wl.length) G.bmsg(lines.concat(wl).join('　'));
+    }
+    ctx.wind = windR;   // 測試用
     var done = [];
     var hadBoss = !!st.bosses[mon.id];   // v4.2.10 T1：測試模式放出來的頭目（tmOnly）打贏後把「已打倒」拿掉（它的委託沒在進行，onBossDefeated 不會完成它）
-    if (mon.boss || mon.trial) done = J.QuestLog.onBossDefeated(st, G.data.quests, mon.id, G.data);   // v4.2（K7）五燈霧影 trial：也寫進 bosses、完成 Q_CV_3x
+    if (mon.boss || mon.trial) done = J.QuestLog.onBossDefeated(st, G.data.quests, mon.id, G.data);   // v4.2（K7）五燈霧影 trial：也寫進 bosses、完成 Q_CV_3x（Q_POST_WIND＝kind boss、boss wind_king 也在這裡完成）
     if (tmOnly && !hadBoss) delete st.bosses[mon.id];   // 之後真的接到委託時頭目還會出現（auto_accept 的五燈霧影不會因為「已打倒」卡住）
     // 打贏了：獎勵、頭目委託馬上寫入存檔（頭目戰後的對話很長，這段時間關掉分頁也不會白打）。
     // ctx.won 之後不會再有答題或攻擊，所以不會重複領獎；按「繼續」時 G.bend 再存一次。
@@ -1918,6 +1946,14 @@
     var levels = st.player.level - lvl;
     // v4.1：一般怪也可指定每場勝利後的提醒（白鼻心沿用劇本組現有句子）。
     var after = mon.dialog_after ? function () { return G.say(mon.dialog_after, []); } : function () { return Promise.resolve(); };
+    // v4.2.13 EB 風魔王：第一次＝dialog_after（D_WIND_LAST）→ dialog_after_first（D_WIND_END）→ 稱號 banner；重打＝dialog_after_again（D_WIND_AGAIN_WIN）取代
+    if (mon.dialog_after_first || mon.dialog_after_again) {
+      after = function () {
+        if (!firstWin) return G.say(mon.dialog_after_again || mon.dialog_after, []);
+        return G.say(mon.dialog_after, []).then(function () { return mon.dialog_after_first ? G.say(mon.dialog_after_first, []) : null; })
+          .then(function () { if (windR && windR.title) J.UI.banner('稱號「' + windR.title + '」！'); });
+      };
+    }
     if (!(mon.boss || mon.elite) && mon.dialog_after_once && (G.data.dialogs || {})[mon.dialog_after_once] && !(st.flags && st.flags['seen_' + mon.dialog_after_once])) {   // v4.0 東部（71 號 4.11）：第一次清醒後播一次
       after = function () { if (!st.flags || typeof st.flags !== 'object') st.flags = {}; st.flags['seen_' + mon.dialog_after_once] = true; G.save(); return G.say(mon.dialog_after_once, []); };
     }

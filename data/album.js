@@ -14,12 +14,16 @@ window.ALBUM = {
   total: 32,
   pillar_flag: 'pillar_M44',                         // state.east.done.pillar_M44（east_fx.enterPillar 走進光柱時記）
   wind_hint: '聽說曙光源頭的光柱裡，還有誰在等你……',   // 風魔王三格：走過光柱後才顯示；之前一律「？？？」
-  medal_hint: '當上{job}以後，去金包里找里長伯，就能拿到。',
+  // v4.2.13 EB：風魔王三格接上真圖。wind_art_ready＝美術交件（NB3/v4213/美術/獎狀徽章/）的風車徽章圖與清風獎狀底圖已經放進 assets/ending/ 了沒：
+  //   true＝用 img／big（assets/ending/medals/medal_wind_king*）、cert_bg（assets/ending/cert_wind_bg.webp）；false＝徽章用 menus.js 的風車 SVG、清風獎狀用 cert_v1_bg 底圖畫字（圖讀不到時也會退回）。
+  wind_art_ready: true,
+  medal_hint: '當上{job}，打敗風魔王，就能拿到。',   // v4.2.13 EB：里長伯那條路拿掉（技術長裁定 v4213 第 7 點）
   medal_line: '當{job}的時候領到的勳章。',
   items: [
     { id: 'award_dawn', kind: 'award', name: '勇者之證', src: { type: 'endingCert' },
       hint: '打敗最後的魔王佛格，就能拿到。', line: '你走遍了臺灣，用學會的知識幫助大家，點亮了第一道曙光。' },
     { id: 'award_wind', kind: 'award', name: '清風獎狀', wind: true, src: { type: 'extra', key: 'wind_award' },
+      cert_bg: 'assets/ending/cert_wind_bg.webp', cert_bg_wait: 'assets/ending/cert_v1_bg.webp',
       line: '謝謝你讓風魔王想起來：風會推雲、帶來雨水，還能幫大家曬米粉。' },
     { id: 'medal_novice', kind: 'medal', job: 'novice', src: { type: 'badge' } },
     { id: 'medal_swordsman', kind: 'medal', job: 'swordsman', src: { type: 'badge' } },
@@ -46,11 +50,12 @@ window.ALBUM = {
     { id: 'medal_thunder_sage', kind: 'medal', job: 'thunder_sage', src: { type: 'badge' } },
     { id: 'medal_hero', kind: 'medal', job: 'hero', src: { type: 'badge' } },
     { id: 'medal_wind', kind: 'medal', name: '風車徽章', wind: true, metalName: '彩色', src: { type: 'extra', key: 'wind_medal' },
+      img: 'assets/ending/medals/medal_wind_king_128.png', big: 'assets/ending/medals/medal_wind_king.webp',
       line: '一枚會轉的彩色風車徽章，證明你清醒了雲上最大的風。' },
     { id: 'title_dawn', kind: 'title', name: '點亮曙光的人', src: { type: 'title', dateFrom: 'endingCert' },
       hint: '打敗最後的魔王佛格，就能拿到。', line: '打敗佛格、點亮第一道曙光的人。' },
     { id: 'title_legend', kind: 'title', name: '傳說中的勇者', src: { type: 'title' },
-      hint: '當上勇者，打敗最後的魔王，就能拿到。', line: '以勇者的身分打敗佛格，傳說就這樣開始了。' },
+      hint: '當上勇者，打敗佛格或風魔王，就能拿到。', line: '以勇者的身分打敗了大魔王，傳說就這樣開始了。' },   // v4.2.13 EB：打敗佛格或風魔王都給（裁定第 7 點）
     { id: 'title_source', kind: 'title', name: '曙光的源頭', src: { type: 'title' },
       hint: '讓四隻曙光霧將清醒，再走進曙光源頭的光柱。', line: '讓四隻曙光霧將清醒，走進了曙光源頭的光柱。' },
     { id: 'title_wind', kind: 'title', name: '乘風的勇者', wind: true, src: { type: 'title' },

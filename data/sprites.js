@@ -4744,5 +4744,48 @@ window.SPRITES = {
  "frameH": 234,
  "cols": 4,
  "rows": 1
+},
+ // v4.2.13 EB 風魔王（wind_king）三型態戰鬥圖（美術 NB3/v4213/美術/風魔王_r3：第一型態 boss_wind_king_r2x_v2.png 改名 boss_wind_king、第二型態 _p2、第三型態 _p3）；四格圖 *_anim 由 tools/mob_anim_import.js 附加在後面
+ "boss_wind_king": {
+ "file": "assets/monsters/boss_wind_king.png",
+ "type": "single",
+ "frameW": 221,
+ "frameH": 224
+},
+ "boss_wind_king_p2": {
+ "file": "assets/monsters/boss_wind_king_p2.png",
+ "type": "single",
+ "frameW": 251,
+ "frameH": 224
+},
+ "boss_wind_king_p3": {
+ "file": "assets/monsters/boss_wind_king_p3.png",
+ "type": "single",
+ "frameW": 221,
+ "frameH": 224
+},
+ "boss_wind_king_anim": {
+ "file": "assets/monsters/boss_wind_king_anim.png",
+ "type": "strip",
+ "frameW": 852,
+ "frameH": 224,
+ "cols": 4,
+ "rows": 1
+},
+ "boss_wind_king_p2_anim": {
+ "file": "assets/monsters/boss_wind_king_p2_anim.png",
+ "type": "strip",
+ "frameW": 956,
+ "frameH": 226,
+ "cols": 4,
+ "rows": 1
+},
+ "boss_wind_king_p3_anim": {
+ "file": "assets/monsters/boss_wind_king_p3_anim.png",
+ "type": "strip",
+ "frameW": 876,
+ "frameH": 230,
+ "cols": 4,
+ "rows": 1
 }
 };

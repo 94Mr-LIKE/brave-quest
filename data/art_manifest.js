@@ -168,6 +168,9 @@ window.ART = {
   },
   "M45": {
    "bg": "bg_M45.webp"
+  },
+  "M56": {
+   "bg": "bg_M56.webp"
   }
  },
  "battle": {
@@ -289,6 +292,9 @@ window.ART = {
   "boss_fob_king": "assets/monsters/boss_fob_king.png",
   "boss_fob_king_p2": "assets/monsters/boss_fob_king_p2.png",
   "boss_fob_king_p4": "assets/monsters/boss_fob_king_p4.png",
+  "boss_wind_king": "assets/monsters/boss_wind_king.png",
+  "boss_wind_king_p2": "assets/monsters/boss_wind_king_p2.png",
+  "boss_wind_king_p3": "assets/monsters/boss_wind_king_p3.png",
   "npc_fog_cloud": "assets/npcs/npc_fog_cloud.png",
   "lamp_dawn_on": "assets/ui/lamp_dawn_on.png",
   "lamp_dawn_off": "assets/ui/lamp_dawn_off.png",

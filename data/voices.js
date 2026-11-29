@@ -50,6 +50,8 @@ window.VOICES = {
     fob_mist: {"name":"山嵐霧精","gender":"m","age":"adult","stage":"中年","look":"boss_fob_mist","pitch":0.53,"rate":0.62,"taigi":false,"persona":"低低貼著地面流動的大霧團，講話慢、輕輕的，其實很溫柔。"},
     fob_king: {"name":"遺忘霧王‧佛格","gender":"m","age":"adult","stage":"中年","look":"boss_fob_king","pitch":0.5,"rate":0.87,"taigi":false,"persona":"像一本攤開的大書的霧雲，聲音低沉、溫柔又寂寞；最後變得暖暖的。"},
   // ═══ v4.2 第 4a 批 VOICES.speakers END ═══
+    // v4.2.13 EB 風魔王（不錄音，瀏覽器朗讀；劇情組建議低音、語速稍快、開朗）。name 照規則和 SPEAKERS 相同（{mon:wind_king}）；正式名字只在 monsters.js wind_king.name
+    wind_king: {"name":"{mon:wind_king}","gender":"m","age":"adult","stage":"中年","look":"boss_wind_king","pitch":0.55,"rate":1.05,"taigi":false,"persona":"坐在雲上王座的風之王，開朗、有點自大的童話大王（「哈哈！小勇者」）；清醒後聲音變得溫柔。"},
     // v4.1 中橫・南投：沿用草稿聲音，依 v4.0 規則避開重複音高與語速。
     road_engineer_cc: {"name":"管制站工程員","gender":"m","age":"adult","stage":"中年","look":"npc_road_engineer_cc","pitch":0.9,"rate":0.84,"taigi":true,"persona":"大禹嶺管制站的工程員，一直提醒行車安全。","voice_share":"inn_fucheng"},
     lodge_keeper_hh: {"name":"山莊管理員","gender":"m","age":"adult","stage":"中年","look":"npc_lodge_keeper_hh","pitch":0.76,"rate":1.06,"taigi":true,"persona":"高山山莊的管理員，熱心、怕客人著涼。","voice_share":"inn_keelung"},
@@ -281,6 +283,8 @@ window.VOICES = {
   // ═══ v4.2 第 4b 批 VOICES.monsters BEGIN（tools/v42_apply.js 每次整段重建）═══
     fob_king: {"family":"spirit","size":"boss","mood":"神祕","pitch_shift":-9,"cry":"嗚……（書頁翻動）"},
   // ═══ v4.2 第 4b 批 VOICES.monsters END ═══
+    // v4.2.13 EB 風魔王的叫聲（照佛格的格式）
+    wind_king: {"family":"spirit","size":"boss","mood":"暴躁","pitch_shift":-10,"cry":"呼——呼呼——！"},
   // ═══ v4.2 第 4a 批 VOICES.monsters BEGIN（tools/v42_apply.js 每次整段重建）═══
     fo_puff_cave: {"family":"spirit","size":"s","mood":"迷糊","pitch_shift":4,"cry":"噗噗……噗……"},
     fo_echo: {"family":"spirit","size":"s","mood":"頑皮","pitch_shift":7,"cry":"喂——喂——"},

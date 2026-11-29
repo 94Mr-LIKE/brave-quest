@@ -64,6 +64,8 @@
     // v4.1 實玩 D1（排進 v4.2）：收集／頭目委託還沒接（可接）→ 先指委託人（頭目要接了才出現）；接了以後才指怪物出沒區／頭目。
     //   進地圖就自動接下的（auto_accept：五燈試煉、佛格、四霧將）沒有人發，照舊指頭目那張圖
     else if ((kind === 'boss' || kind === 'hunt') && !q.auto_accept && QuestLog.status(state, Q, id) === 'available' && (s = npcSpot(data, q.giver, q.map))) { /* s＝委託人 */ }
+    // v4.2.13 EA：頭目在傳送陣後面的委託（Q_POST_WIND：guide_via＝M44 光柱傳送陣）→ 主角還不在頭目那張圖時，先指傳送陣；進了頭目那張圖才指開戰格
+    else if (kind === 'boss' && q.guide_via && q.boss_map && !(state.location && state.location.map === q.boss_map)) s = { map: q.guide_via.map, x: q.guide_via.x, y: q.guide_via.y };
     else if (kind === 'boss') { var b = (Array.isArray(q.bosses) && q.bosses.filter(function (m) { return !(state.bosses && state.bosses[m]); })[0]) || q.boss || q.target || q.monster; s = (b && spawnSpot(data, b, id, q.map)) || npcSpot(data, q.giver, q.map); }
     else if (kind === 'hunt') { s = (q.hunt && dropSpot(data, q.hunt.item, q.map)) || npcSpot(data, q.giver, q.map); }
     else if (kind === 'chest') { var cm = chestMap(data, q.chest || q.target); s = cm ? { map: cm, x: null, y: null } : null; }

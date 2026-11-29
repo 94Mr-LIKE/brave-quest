@@ -89,6 +89,7 @@
         var m = g.data.monsters[s.monster];
         // v4.2.2 野怪多幀圖（sprites.js 有登錄 <圖像 key>_anim 才載入；美術分批交，還沒畫的怪不發請求）
         if (m) { A.queue(self, m.sprite, m.name); if (A.has(m.sprite + '_anim')) A.queue(self, m.sprite + '_anim'); }
+        if (m && s.rematch === true && m.map_sprite_awake && g.state.bosses[s.monster] && A.has(m.map_sprite_awake)) A.queue(self, m.map_sprite_awake);   // v4.2.13 EA：打贏過的重打頭目（風魔王）地圖上改畫清醒圖（INT：欄位統一成怪物資料的 map_sprite_awake）
       });
       // v4.2 第六座燈座（金色燈）、大結局過場的鎮民
       if ((map.lamps || []).some(function (l) { return l.subject === '曙光'; })) ['lamp_dawn_on', 'lamp_dawn_off'].forEach(function (k) { if (A.has(k)) A.queue(self, k); });
@@ -227,6 +228,29 @@
       this.events.on('wake', onWake);
       this.events.once('shutdown', function () { self.events.off('wake', onWake); J.HUD.prompt(null); });
       g.onMapReady(this);
+      this.arrivalDialog();
+    }
+
+    /**
+     * v4.2.13 EA：從寫了 arrive_dialog 的出口過來（G.arriveDialog，goExit 記的）→ 到了以後播一次（每份存檔一次，記在 flags['seen_' + id]，同 first_dialog 的慣例）。
+     * arrive_if_boss：那隻頭目打倒過才播（D_WIND_BACK＝第一次打贏風魔王之後回到 M44）。那時候有別的對話、視窗就這次不播（旗標不記，下次再播）
+     */
+    arrivalDialog() {
+      var g = G(), a = g.arriveDialog, self = this, st = g.state;
+      g.arriveDialog = null;
+      if (!a || a.map !== this.mapId || !a.id) return false;
+      if (a.boss && !(st.bosses && st.bosses[a.boss])) return false;
+      if (st.flags && st.flags['seen_' + a.id]) return false;
+      setTimeout(function () {
+        if (g.mapScene !== self || self.transitioning || g.mapChanging || (g.blocked && g.blocked()) || (J.UI.isOpen && J.UI.isOpen())) return;
+        if (!st.flags || typeof st.flags !== 'object') st.flags = {};
+        if (st.flags['seen_' + a.id]) return;
+        st.flags['seen_' + a.id] = true;
+        g.save();
+        g.arriveDialogLog = (g.arriveDialogLog || []).concat([a.id]);   // 測試用
+        g.say(a.id, []);
+      }, 900);
+      return true;
     }
 
     // ---------------------------------------------------------------- 圖塊
@@ -371,14 +395,69 @@
 
     /** 出口的傳送光圈 */
     buildExits() {
-      var self = this, st = G().state, tmOn = !!(J.TestMode && J.TestMode.on());
+      var self = this, st = G().state;
+      this.exitRings = {};   // v4.2.13 EA：'x,y' → 光圈圖（hide_locked 的出口條件剛達成時由 showExitRing 補畫）
+      this.windPortals = [];   // v4.2.13 INT：風之傳送陣（windPortalTick 轉風紋）
       (this.map.exits || []).forEach(function (e) {
+        // v4.2.13 EA：hide_locked（M44 光柱傳送陣）＝條件沒達成時不畫光圈（World.exitOpen：測試模式出口一律開，照畫）
+        if (e.hide_locked && !J.World.exitOpen(e, st, typeof self.exitContext === 'function' ? self.exitContext(e) : undefined)) return;
+        self.showExitRing(e);
+      });
+    }
+    /** v4.2.13 EA：畫一個出口的傳送光圈（已經畫過就不重畫）；M44 光柱傳送陣第一次開啟時由東部光柱流程補畫。回傳光圈圖（不畫時 null） */
+    showExitRing(e) {
+      var self = this, st = G().state, tmOn = !!(J.TestMode && J.TestMode.on());
+      this.exitRings = this.exitRings || {};
+      if (this.exitRings[e.x + ',' + e.y]) return this.exitRings[e.x + ',' + e.y];
+      (function () {
         // v4.2 第 4c 批：M41 雲階（requires 含 ending_done）結局前是雲海，不畫傳送光圈
         // v4.2.4：測試模式開著時雲階當成已開，光圈照畫（和 World.exitOpen 一樣看 TestMode；不改存檔）
         if (!tmOn && [].concat(e.requires || []).indexOf('ending_done') >= 0 && !(st && st.flags && st.flags.ending_done === true)) return;
+        if (e.portal === 'wind') { self.exitRings[e.x + ',' + e.y] = self.drawWindPortal(e); return; }   // v4.2.13 INT：風魔王殿的傳送陣（M44 光柱中央、M56 回程）用專用的程式畫傳送陣
         var img = self.add.image(e.x * T, e.y * T, self.tex, self.frameOf('warp_a')).setOrigin(0, 0).setScale(S).setDepth(0.5).setAlpha(0.9);
         self.anims_.push({ img: img, a: self.frameOf('warp_a'), b: self.frameOf('warp_b') });
-      });
+        self.exitRings[e.x + ',' + e.y] = img;
+      })();
+      return this.exitRings[e.x + ',' + e.y] || null;
+    }
+    /**
+     * v4.2.13 INT：風之傳送陣（exit.portal === 'wind'）。一般出口光圈在 M44 亮白的光柱裡很淡 → 改成程式畫：
+     * 深色外框＋薄荷綠與金色的圓形光紋（靜態，在亮底上也看得清楚）＋上面一層慢慢旋轉的風紋（三道薄荷／金色弧線）。
+     * 不閃爍（透明度固定）；減少動態效果（家長設定或系統 prefers-reduced-motion）開著時風紋不轉、只顯示靜態光紋（windPortalTick）。
+     * 只在出口條件達成後由 buildExits／showExitRing 畫（hide_locked 照舊）。回傳底層光紋（graphics）
+     * exit.portal_at＝[x, y]（格，可帶小數）：傳送陣中心另外指定（M56 回程兩格出口共用一個傳送陣，中心在兩格中間）；同一個中心只畫一次
+     */
+    drawWindPortal(e) {
+      var P = MapScene.WIND_PORTAL, at = Array.isArray(e.portal_at) ? e.portal_at : [e.x + 0.5, e.y + 0.5], cx = at[0] * T, cy = at[1] * T, r = P.r * T;
+      var same = (this.windPortals || []).filter(function (wp) { return wp.cx === cx && wp.cy === cy; })[0];
+      if (same) return same.base;
+      var base = this.add.graphics().setDepth(P.depth);
+      base.fillStyle(P.dark, 0.55); base.fillCircle(cx, cy, r + 4);   // 深色外框：亮白光柱上的對比
+      base.fillStyle(P.mint, 0.42); base.fillCircle(cx, cy, r);
+      base.lineStyle(3, P.gold, 1); base.strokeCircle(cx, cy, r);
+      base.lineStyle(2, P.mint, 1); base.strokeCircle(cx, cy, r * 0.78);
+      base.lineStyle(2, P.gold, 1); base.strokeCircle(cx, cy, r * 0.42);
+      for (var i = 0; i < 8; i++) {   // 光紋上的 8 顆金色小菱形
+        var a = i * Math.PI / 4, px = cx + Math.cos(a) * r * 0.9, py = cy + Math.sin(a) * r * 0.9;
+        base.fillStyle(P.dark, 1); base.fillTriangle(px, py - 5, px + 4, py, px - 4, py); base.fillTriangle(px, py + 5, px + 4, py, px - 4, py);
+        base.fillStyle(P.gold, 1); base.fillTriangle(px, py - 3.5, px + 2.5, py, px - 2.5, py); base.fillTriangle(px, py + 3.5, px + 2.5, py, px - 2.5, py);
+      }
+      var spin = this.add.graphics().setDepth(P.depth + 0.01).setPosition(cx, cy);   // 風紋：畫在 (0,0) 附近，整層繞中心轉
+      for (var k = 0; k < 3; k++) {
+        var a0 = k * Math.PI * 2 / 3, a1 = a0 + Math.PI * 0.42, rr = r * 0.62, col = k % 2 ? P.gold : P.mint;
+        spin.lineStyle(6, P.dark, 0.9); spin.beginPath(); spin.arc(0, 0, rr, a0, a1, false); spin.strokePath();
+        spin.lineStyle(4, col, 1); spin.beginPath(); spin.arc(0, 0, rr, a0, a1, false); spin.strokePath();
+        var ex = Math.cos(a1) * rr, ey = Math.sin(a1) * rr;   // 弧線尾端捲進去的小圓點
+        spin.fillStyle(P.dark, 0.9); spin.fillCircle(ex, ey, 3.5); spin.fillStyle(col, 1); spin.fillCircle(ex, ey, 2.2);
+      }
+      spin.fillStyle(P.dark, 0.9); spin.fillCircle(0, 0, 4); spin.fillStyle(P.gold, 1); spin.fillCircle(0, 0, 2.5);
+      this.windPortals = (this.windPortals || []).concat([{ base: base, spin: spin, x: e.x, y: e.y, cx: cx, cy: cy }]);
+      return base;
+    }
+    /** v4.2.13 INT：每幀轉風之傳送陣的風紋（減少動態效果開著時不轉） */
+    windPortalTick(delta) {
+      var rm = this.reduceMotionNow();
+      (this.windPortals || []).forEach(function (wp) { if (wp.spin && wp.spin.active !== false) wp.spin.setRotation(MapScene.windPortalAngle(wp.spin.rotation || 0, delta, rm)); });
     }
 
     /** ?debug=1：碰撞格子疊圖＋滑鼠所在格的座標與字元 */
@@ -1397,6 +1476,12 @@
       (this.map.spawns || []).forEach(function (s, si) {
         var m = g.data.monsters[s.monster];
         if (!m) return;
+        // v4.2.13 EA：rematch 頭目（風魔王）不看 state.bosses、也不看委託進行中：離開再進來又回到王座（同一趟打完不重生：monsterRunAway 對頭目 respawnAt＝0）。
+        //   風魔王殿只能從光柱傳送陣進來（開啟時就接下 Q_POST_WIND），所以第一次一定在委託進行中打（打贏完成委託）；之後重打不再推委託
+        if (s.rematch === true && (s.boss || m.boss)) {
+          for (var r = 0; r < (s.count || 1); r++) pending.push({ spawn: s, mon: m, id: s.monster, idx: si * 10 + r, active: false, sprite: null, tx: 0, ty: 0, moving: false, nextMove: 0, respawnAt: 0, boss: true });
+          return;
+        }
         if (s.boss || m.boss) {
           if (st.bosses[s.monster]) return;
           if (s.quest && !tmOn && J.QuestLog.status(st, g.data.quests, s.quest) !== 'active') return;
@@ -1456,6 +1541,9 @@
         // v4.2.2 多幀圖（type strip、橫排 cols 格）載入了而且每一格都切好：用第 0 格建立，mobFx 換格；否則照舊用單張圖（頭目階段圖目前只在戰鬥用）
         var ak = mob.mon.sprite + '_anim', ainf = J.Assets.info(ak), atk = J.Assets.texKey(ak);
         mob.frames = ainf && ainf.type === 'strip' && this.textures.exists(atk) && this.textures.get(atk).has(ainf.cols - 1) ? ainf.cols : 0;
+        // v4.2.13 EA：rematch 頭目打贏過 → 地圖上改用怪物資料的 map_sprite_awake（風魔王第三型態清醒圖 boss_wind_king_p3；單張圖、不換格）；圖沒載到就照舊
+        var after = this.afterSpriteKey(mob);
+        if (after) { tk = after; mob.frames = 0; mob.afterSprite = true; }
         mob.sprite = this.add.image(0, 0, mob.frames ? atk : tk, mob.frames ? 0 : undefined).setOrigin(0.5, 1);
         // 地圖上的怪物高度：sprites.js 的 mapH 優先，否則用 config.js 的預設
         // v4.2.12 E2 大頭目（spawn 欄位，沒寫的怪照舊）：map_scale＝圖的原尺寸倍數（1＝戰鬥大圖原尺寸）優先，其次 map_h＝顯示高度（像素）
@@ -1471,6 +1559,16 @@
       mob.active = true;
       mob.path = [];
       mob.nextMove = this.time.now + 800 + Math.random() * 1500;
+    }
+
+    /** v4.2.13 EA：這隻重打頭目（spawn.rematch）打贏過、怪物資料寫了 map_sprite_awake（INT：原本 EA 的 spawn.map_sprite_after 統一成 EB 的這一個欄位）、圖也載好了 → 回傳那張圖的貼圖 key；否則 null */
+    afterSpriteKey(mob) {
+      var sp = mob && mob.spawn, key = mob && mob.mon && mob.mon.map_sprite_awake;
+      if (!sp || sp.rematch !== true || !key) return null;   // INT：不是重打頭目就不碰 G().state（一般怪照舊；v422_anim 的假場景沒有 Game）
+      var st = G().state;
+      if (!(st && st.bosses && st.bosses[mob.id])) return null;
+      var k = J.Assets.texKey(key);
+      return this.textures && this.textures.exists(k) ? k : null;
     }
 
     wanderMonsters(now) {
@@ -1811,6 +1909,7 @@
       g.state.location = { map: this.mapId, x: p.tx, y: p.ty };
       this.checkLandmark();
       var ex = J.World.exitAt(this.map, p.tx, p.ty);
+      if (ex && ex.pillar_warp && this.pillarWarpHold(ex)) ex = null;   // v4.2.13 EA：光柱傳送陣還沒開（或剛開、還沒播開啟演出）→ 當成一般光柱格，交給光柱流程 enterPillar
       // v1.2（61 號 2.0）出口 requires：委託還沒完成時不換圖，退回上一格、播 requires_dialog（番薯仔說明）；v4.2 東部條件帶 ctx
       if (ex && !J.World.exitOpen(ex, g.state, typeof this.exitContext === 'function' ? this.exitContext(ex) : undefined)) { p.path = []; p.pending = null; this.exitLocked(ex); return true; }
       if (ex) { p.path = []; p.pending = null; if (g.finishAt && g.finishAt(this, ex)) return true; if (g.firstExitDialog && g.firstExitDialog(this, ex)) return true; this.goExit(ex); return true; }   // 4c 夜班：M40 最後的門第一次推開播 D_SUMMIT_GATE   // v4.2 4c：Q_POST_1 走到 M42 北口＝完成（播完再換圖）
@@ -1826,10 +1925,23 @@
       return false;
     }
 
+    /**
+     * v4.2.13 EA：光柱傳送陣（exit.pillar_warp）這一步要不要「先不傳送」：條件沒達成（沒走過光柱）→ 不退回、不播鎖門台詞，照舊走光柱流程；
+     * 條件達成但還沒播過開啟演出（open_flag 沒記：舊存檔、或從別的路進來）→ 也先不傳，enterPillar 補播一次。測試模式出口一律開、直接傳送。
+     */
+    pillarWarpHold(ex) {
+      var g = G(), st = g.state;
+      if (g.testModeOn && g.testModeOn()) return false;
+      if (!J.World.exitOpen(ex, st, typeof this.exitContext === 'function' ? this.exitContext(ex) : undefined)) return true;
+      var EF = J.EastFields;
+      return !!(ex.open_flag && EF && !EF.has(st, 'done', ex.open_flag));
+    }
+
     goExit(ex) {
       var self = this;
       if (this.transitioning) return;
       this.transitioning = true;
+      G().arriveDialog = ex.arrive_dialog ? { id: ex.arrive_dialog, map: ex.to, boss: ex.arrive_if_boss || null } : null;   // v4.2.13 EA：到了下一張圖要播的（第一次進風魔王殿、第一次打贏後回 M44）
       J.HUD.prompt(null);
       if (J.Ambience) J.Ambience.leave();   // v3.0.1（86 號 #7）環境音 0.25 秒淡出
       // v3.0.1（86 號 #6）：失焦前景葉叢從左邊滑進來蓋滿畫面再換地圖；減少動態效果時 sweepOut 回傳 false，照舊淡出
@@ -1969,6 +2081,7 @@
     // ---------------------------------------------------------------- 每一格畫面
     update(time, delta) {
       var g = G(), p = this.p;
+      if (this.windPortals && this.windPortals.length) this.windPortalTick(delta);   // v4.2.13 INT 風之傳送陣
       if (!p || this.transitioning) return;
       if (this.stationLabel) this.placeStationLabel();   // v4.2.6 站名不要被上方狀態列蓋住
       var blocked = J.UI.blocksMove() || g.busy;   // v0.9.3 放大地圖開著時也能走（passMove 視窗不擋）
@@ -2318,12 +2431,29 @@
       this.player.setPosition(this.p.tx * T + T / 2, this.p.ty * T + T);
       this.player.anims.stop();
       this.encounterCooldown = Infinity;
+      // v4.2.13 EA 重打頭目（spawn.rematch＋again_dialog；風魔王）：打贏過以後再碰到 → 先播 again_dialog，選「再比一次」才開戰；
+      //   「下次再來」→ 播 again_no_dialog、不開戰，要先離開開戰格（waitLeave，同「明天再來」）才會再問。之後照舊每日時間檢查
+      if (mob.boss && mob.spawn && mob.spawn.rematch === true && mob.spawn.again_dialog && g.state.bosses[mob.id] && !mob.againOk) {
+        J.HUD.prompt(null);
+        var D = (g.data && g.data.dialogs) || {};
+        g.say(mob.spawn.again_dialog, [{ who: 'narrator', text: '要再比一次嗎？' }]).then(function () {
+          return J.UI.choose('要再比一次嗎？', [{ value: 'yes', text: '再比一次', primary: true }, { value: 'no', text: '下次再來' }]);
+        }).then(function (v) {
+          if (!self.sys || !self.sys.isActive()) return;
+          g.rematchLog = (g.rematchLog || []).concat([v]);   // 測試用
+          if (v === 'yes') { mob.againOk = true; self.startBattle(mob); mob.againOk = false; return; }
+          mob.waitLeave = true;
+          self.encounterCooldown = self.time.now + 800;
+          if (mob.spawn.again_no_dialog && D[mob.spawn.again_no_dialog]) g.say(mob.spawn.again_no_dialog, []);
+        });
+        return;
+      }
       // v0.9.3（老闆核准）最終頭目戰前先看今天還剩多少時間（剩 25 分鐘以上直接進場；10～25 分鐘讓孩子選；不到 10 分鐘明天再來）
       if (mob.boss && g.isFinalBoss(mob.mon, this.map) && !mob.gateOk) {
         J.HUD.prompt(null);
         g.finalBossGate().then(function (ok) {
           if (!self.sys || !self.sys.isActive()) return;
-          if (ok) { mob.gateOk = true; self.startBattle(mob); mob.gateOk = false; return; }
+          if (ok) { mob.gateOk = true; mob.againOk = true; self.startBattle(mob); mob.gateOk = false; mob.againOk = false; return; }
           mob.waitLeave = true;
           self.encounterCooldown = self.time.now + 800;
         });
@@ -2427,6 +2557,13 @@
   // v4.2.6 審查 L2：橫幅必須從 DOM 移除（不能只是 opacity 0），否則站名會一直藏著；v4.2.8：橫幅這一項每幀量、不快取
   MapScene.LABEL_DOM_TTL = 200;
   // v4.2.12 E3：地圖上用大圖顯示的大頭目的腳下影子：w＝寬度倍數、a＝透明度倍數（乘在一般影子上）、dy＝往下移幾像素（落在石板上）；hide: true＝不畫
+  // v4.2.13 INT 風之傳送陣：半徑（格）、圖層、顏色（薄荷綠、金、深色外框）、風紋轉速（弧度／毫秒：約 9 秒一圈）
+  MapScene.WIND_PORTAL = { r: 1.05, depth: 0.6, mint: 0x3fe0b5, gold: 0xf2b53a, dark: 0x0f4a46, spin: Math.PI * 2 / 9000 };
+  /** v4.2.13 INT：風紋下一幀的角度；減少動態效果開著時不轉（角度不變＝靜態光紋） */
+  MapScene.windPortalAngle = function (a, delta, reduce) {
+    if (reduce) return a || 0;
+    return ((a || 0) + Math.max(0, Math.min(delta || 0, 100)) * MapScene.WIND_PORTAL.spin) % (Math.PI * 2);
+  };
   MapScene.BIG_BOSS_SHADOW = { w: 0.4, a: 0.5, dy: 6 };   // v4.2.8 審查 R1：畫布與常駐遮擋物矩形的快取毫秒
   /**
    * v4.2.9 A2：元素「沒套 transform 時」的螢幕矩形（offsetLeft／offsetTop／offsetWidth／offsetHeight 不受 transform 影響，加上 offsetParent 的位置）。

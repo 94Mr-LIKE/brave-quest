@@ -478,7 +478,8 @@
   /** v4.2.12 E1：D_END_CERT_HINT（寵物台詞，沒有預錄語音）改講徽章；id 照舊 */
   function badgeHint(G) {
     var hl = ((G.data.dialogs || {}).D_END_CERT_HINT || [])[0] || { who: 'pet', emotion: '平靜' };
-    return G.say('D_END_CERT_HINT', [], [Object.assign({}, hl, { text: '換成別的職業，再來找里長伯，可以再領一枚徽章喔！' })]);
+    // v4.2.13 EB：里長伯不再發徽章（裁定 v4213 第 7 點），提示改成「用那個職業打敗風魔王」
+    return G.say('D_END_CERT_HINT', [], [Object.assign({}, hl, { text: '換成別的職業，打敗風魔王，就能再拿一枚徽章喔！' })]);
   }
   /** 破關後和里長伯說話（大結局腳本 5.5）：小頒獎／勇者特別版（破關後版）／平常的話 */
   function chiefTalk(G, npc, scene) {
@@ -584,6 +585,19 @@
     });
   }
 
-  J.Ending = { play: play, finalBoss: finalBoss, resumeWhenReady: resumeWhenReady, chiefTalk: chiefTalk, viewCert: viewCert, drawCert: drawCert, viewJobCert: viewJobCert, certCanvas: certCanvas,
+  /**
+   * v4.2.13 EB：清風獎狀（畢業收集冊 award_wind）：同一支 drawCert、轉職證書版型（不畫勳章、里長伯），字＝EndingRules.WIND_CERT_TEXT，
+   *   日期＝album.extra.wind_award.d。底圖：美術交件前（ALBUM.wind_art_ready false）用 cert_v1_bg，交件後用 cert_wind_bg。回傳 Promise<canvas>
+   */
+  function windCertCanvas(G, bgSrc) {
+    var R0 = R(), st = G.state, WT = R0.WIND_CERT_TEXT, e = st.album && st.album.extra && st.album.extra.wind_award;
+    var info = { special: false, jobCert: WT, nameplate: WT.nameplate, color: WT.color, praise: '', body: WT.body };
+    return loadImg(bgSrc || 'assets/ending/cert_v1_bg.webp').then(function (bg) {
+      var cv = el('canvas', 'cert-canvas'); drawCert(cv, info, st.player.name, R0.dateText(e && e.d), { bg: bg, medal: null, chief: null, witness: [] });
+      G.lastWindCert = true;   // 測試用
+      return cv;
+    });
+  }
+  J.Ending = { play: play, finalBoss: finalBoss, resumeWhenReady: resumeWhenReady, chiefTalk: chiefTalk, viewCert: viewCert, drawCert: drawCert, viewJobCert: viewJobCert, certCanvas: certCanvas, windCertCanvas: windCertCanvas,
     isRunning: function () { return running; }, TOWNS: TOWNS, FRIENDS: FRIENDS, HOME: { start: HOME_START, mid: HOME_MID, end: HOME_END }, LAYOUT: LAYOUT };
 })();

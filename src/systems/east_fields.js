@@ -247,7 +247,7 @@
 
   /**
    * 出口、機關條件（71 號 2.2、2.6）：委託 id、'lost_items>=6'、'trial_lamps_all'、'puzzle.P4-2'、'pl>=60'、'item:dawn_compass'、
-   * 'constellations_done'、'ending_done'（flags）。ctx = { P: parse 的結果, pl: 戰力, flags }。不認得的寫法一律當「沒過」。
+   * 'constellations_done'、'ending_done'（flags）、'east_done:<key>'（v4.2.13：state.east.done[key]）。ctx = { P: parse 的結果, pl: 戰力, flags }。不認得的寫法一律當「沒過」。
    * （v4.2：World.exitOpen 遇到 Q_ 開頭以外的寫法交給這裡；MapScene.arrive 傳 ctx）
    */
   function requirementMet(token, state, ctx) {
@@ -262,6 +262,7 @@
     if ((m = /^item:(\w+)$/.exec(token))) return !!(state && state.inventory && state.inventory[m[1]] > 0);
     if (token === 'constellations_done') return constellationsDone(state, P);
     if (token === 'ending_done') return !!(state && ((isObj(state.flags) && state.flags.ending_done === true)));
+    if ((m = /^east_done:(\w+)$/.exec(token))) return has(state, 'done', m[1]);   // v4.2.13 EA：東部完成旗標（M44 光柱傳送陣 east_done:pillar_M44＝走過光柱）
     if (/^Q_\w+$/.test(token)) return !!(state && state.quests && state.quests[token] && state.quests[token].status === 'done');
     return false;
   }

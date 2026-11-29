@@ -1568,15 +1568,54 @@
     // v4.2.10 T1（老闆「我要看見最後BOSS」）：測試模式開著時，四霧將沒打完、或光柱已經走過 → 直接進最後頭目（佛格）戰，不擋
     if (this.testBossFight(st)) return true;
     if (!EF.bossesDone(st, this.P)) { if (!this.pillarHint) { this.pillarHint = true; toast('光柱還很微弱……先打倒四座小島上的霧將吧！', 4000); } return false; }
-    if (EF.has(st, 'done', 'pillar_' + this.P.id)) return false;
+    if (EF.has(st, 'done', 'pillar_' + this.P.id)) return this.portalOpen(st);   // v4.2.13 EA：舊存檔（走過光柱、還沒看過傳送陣開啟）補播一次；看過了照舊什麼都不做（回 false）
     EF.mark(st, 'done', 'pillar_' + this.P.id);
     if ((st.titles = st.titles || []).indexOf('曙光的源頭') < 0) st.titles.push('曙光的源頭');
     banner('拿到稱號「曙光的源頭」！');
     G().save();
     // v4.2 第 4c 批：走進光柱＝Q_POST_3 完成（boss ×4＋finish，完成時播 dialog_end＝D_POST_END）；沒有這個委託時照舊只播 D_POST_END
+    // v4.2.13 EA：這段（稱號、Q_POST_3、D_POST_END）完全不變；對話、橫幅都結束以後，由 portalTick（每一格畫面）接著開傳送陣（portalOpen）
+    this.portalPending = Date.now();
     var g = G(), Q = (g.data && g.data.quests) || {};
     if (Q.Q_POST_3 && g.completeQuest && J.QuestLog.canComplete(st, Q, 'Q_POST_3', g.data)) { g.completeQuest('Q_POST_3', this.scene); return true; }
     G().say('D_POST_END', [{ who: 'narrator', text: '溫暖的光從腳下升起。大家的記憶，都在這道光裡。' }]);
+    return true;
+  };
+  /** v4.2.13 EA：第一次走過光柱後，等 D_POST_END（與升級、委託完成的視窗）都關掉、至少隔 PORTAL_WAIT_MS，才播傳送陣開啟。換地圖就取消（下次走進光柱補播） */
+  var PORTAL_WAIT_MS = 600;
+  Fx.prototype.portalTick = function (now) {
+    if (!this.portalPending) return false;
+    var sc = this.scene, g = G();
+    if (!sc || sc.transitioning) { this.portalPending = 0; return false; }
+    if ((now || Date.now()) - this.portalPending < PORTAL_WAIT_MS) return false;
+    if ((J.UI && J.UI.isOpen && J.UI.isOpen()) || (g && g.blocked && g.blocked()) || (g && g.busy)) return false;
+    this.portalPending = 0;
+    return this.portalOpen(this.state());
+  };
+
+  /**
+   * v4.2.13 EA 光柱傳送陣第一次開啟（M44 exits 裡 pillar_warp 的那一格）：條件（走過光柱）達成、open_flag 還沒記 →
+   * 記 east.done[open_flag]、接下 open_quest（Q_POST_WIND「風從哪裡來」）、補畫光圈、banner＋open_dialog（D_WIND_PORTAL_OPEN）。
+   * 只播一次（第一次走過光柱時接在 D_POST_END 後面；舊存檔下次走進光柱時補播）。測試模式不在這裡（光柱旁邊 8 格照舊打佛格、中央直接傳送）。
+   * 回傳 true＝這次有播
+   */
+  Fx.prototype.portalOpen = function (st) {
+    var sc = this.scene, g = G();
+    var ex = ((this.map && this.map.exits) || []).filter(function (e) { return e && e.pillar_warp && e.open_flag; })[0];
+    if (!ex || !st || EF.has(st, 'done', ex.open_flag)) return false;
+    if (ex.requires && !EF.requirementMet(ex.requires, st, { P: this.P })) return false;   // 條件＝走過光柱（east_done:pillar_M44）
+    if (!sc || sc.transitioning || sc.eastFx !== this) return false;
+    EF.mark(st, 'done', ex.open_flag);
+    var Q = (g.data && g.data.quests) || {};
+    if (ex.open_quest && Q[ex.open_quest] && J.QuestLog.status(st, Q, ex.open_quest) === 'available') {
+      J.QuestLog.accept(st, Q, ex.open_quest);
+      if (sc.refreshMarkers) sc.refreshMarkers();
+    }
+    g.save();
+    if (typeof sc.showExitRing === 'function') sc.showExitRing(ex);   // 剛達成的那一刻補畫光圈（不重開場景）
+    g.portalOpenLog = (g.portalOpenLog || []).concat([ex.open_flag]);   // 測試用
+    if (ex.open_banner) banner(ex.open_banner);
+    if (ex.open_dialog) g.say(ex.open_dialog, [{ who: 'narrator', text: '光柱的地上，亮起一個傳送陣。' }]);
     return true;
   };
 
@@ -1593,15 +1632,30 @@
     var mid = qid ? Q[qid].boss : FINAL_BOSS_FALLBACK, mon = g.data && g.data.monsters && g.data.monsters[mid];
     if (!mon || !sc || typeof sc.startBattle !== 'function') return false;
     if (this.testPillarWait) return true;   // 剛打完／逃開還站在光柱裡：先走出去再進來
+    if (this.headingToPortal()) return true;   // v4.2.13 EA：正要走去光柱正中央的傳送陣（點中央、或方向鍵還按著朝中央）→ 經過旁邊格不開戰，下一步直接傳送
     this.testPillarWait = true;
     g.testPillarFight = (g.testPillarFight || 0) + 1;   // 測試用
     sc.startBattle({ spawn: { monster: mid, boss: true, quest: qid || null }, mon: mon, id: mid, idx: 98, active: false, sprite: null, boss: true });
     return true;
   };
+  /**
+   * v4.2.13 EA：光柱正中央四周 8 格都是光柱，測試模式走去中央一定會先踩到旁邊格。主角的路線下一步就是 pillar_warp 出口（點了中央），
+   * 或方向鍵／搖桿正按著朝那一格 → 回 true（這一步不打佛格）。停在旁邊格（路線走完、沒按方向）照舊打佛格
+   */
+  Fx.prototype.headingToPortal = function () {
+    var sc = this.scene, p = sc && sc.p, g = G();
+    var ex = ((this.map && this.map.exits) || []).filter(function (e) { return e && e.pillar_warp; })[0];
+    if (!p || !ex) return false;
+    var n = p.path && p.path[0];
+    if (n && n.c === ex.x && n.r === ex.y) return true;
+    var d = g && typeof g.heldDir === 'function' ? g.heldDir() : null, v = d && J.Move8 && J.Move8.DIRS ? J.Move8.DIRS[d] : null;
+    return !!(v && p.tx + v[0] === ex.x && p.ty + v[1] === ex.y);
+  };
 
   // ───────── 每一格畫面 ─────────
   Fx.prototype.update = function () {
     var sc = this.scene;
+    if (this.portalPending) this.portalTick(Date.now());   // v4.2.13 EA 光柱傳送陣開啟（等對話結束）
     if (this.fog && this.fog.img && !this.fog.still && sc.player && this.fog.img.setPosition) this.fog.img.setPosition(sc.player.x, sc.player.y - T / 2);
     if (this.arrow) {
       var pet = sc.pet || sc.player;
