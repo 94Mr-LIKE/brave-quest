@@ -10146,6 +10146,10 @@ window.MAPS = {
         "pillar_warp": true,
         "hide_locked": true,
         "portal": "wind",
+        "portal_at": [
+          24.09,
+          16.1
+        ],
         "open_flag": "wind_portal_M44",
         "open_dialog": "D_WIND_PORTAL_OPEN",
         "open_banner": "光柱裡出現傳送陣了！",
@@ -11187,7 +11191,7 @@ window.MAPS = {
         "portal": "wind",
         "portal_at": [
           12,
-          12.5
+          12.33
         ],
         "note": "回程傳送陣（光圈程式畫）→ M44 光柱正南方；第一次打贏風魔王之後、第一次回到 M44 播 D_WIND_BACK"
       },
@@ -11203,7 +11207,7 @@ window.MAPS = {
         "portal": "wind",
         "portal_at": [
           12,
-          12.5
+          12.33
         ],
         "note": "回程傳送陣右格：裁定寫 (25,19)，但 (25,19) 離 M44 光柱出口 (24,16) 4 格，validate_world 出口雙向規則（warp 3 格內）過不了 → 和左格共用落點 (24,19)（v1.4.1 起允許兩格出口共用落點）"
       }

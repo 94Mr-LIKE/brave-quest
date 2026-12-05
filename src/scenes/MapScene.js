@@ -421,43 +421,68 @@
       return this.exitRings[e.x + ',' + e.y] || null;
     }
     /**
-     * v4.2.13 INT：風之傳送陣（exit.portal === 'wind'）。一般出口光圈在 M44 亮白的光柱裡很淡 → 改成程式畫：
-     * 深色外框＋薄荷綠與金色的圓形光紋（靜態，在亮底上也看得清楚）＋上面一層慢慢旋轉的風紋（三道薄荷／金色弧線）。
-     * 不閃爍（透明度固定）；減少動態效果（家長設定或系統 prefers-reduced-motion）開著時風紋不轉、只顯示靜態光紋（windPortalTick）。
-     * 只在出口條件達成後由 buildExits／showExitRing 畫（hide_locked 照舊）。回傳底層光紋（graphics）
-     * exit.portal_at＝[x, y]（格，可帶小數）：傳送陣中心另外指定（M56 回程兩格出口共用一個傳送陣，中心在兩格中間）；同一個中心只畫一次
+     * v4.2.14 風之傳送陣（exit.portal === 'wind'）改成貼地的橢圓光環（老闆 2026-11-30 定案「往上升的光環」；原本是正圓實心圓盤、不貼地）：程式畫，
+     * 所有點先在地面平面上算（含旋轉），再把 y 除以該地圖地紋的扁率（WIND_PORTAL.look：M44 1.65、M56 2.15，量自背景圖）→ 貼地橢圓、和背景地紋同一個透視；
+     * 大小也跟著該地圖的地紋（look.r：M44 坐在光柱地紋最裡面那一圈以內、M56 坐在紅毯尾端圓紋的內圈以內），中心用出口的 portal_at 對準地紋中心（量自背景圖）。
+     * 踩到就傳送的範圍不變（出口格照舊：M44 只有 (24,16) 一格、M56 (11,12)(12,12) 兩格）。
+     * 沒有實心圓盤、沒有硬黑框：亮底（M44）用較深的同色系柔和陰影襯托，暗底（M56）用加亮混色（ADD）發光。
+     * 不閃爍（透明度不快速明滅）；減少動態效果開著時完全靜止（只畫一次靜態樣子）。
+     * exit.portal_at＝[x, y]（格，可帶小數）：傳送陣中心另外指定（M56 回程兩格出口共用一個傳送陣）；同一個中心只畫一次。回傳傳送陣的 graphics
      */
     drawWindPortal(e) {
-      var P = MapScene.WIND_PORTAL, at = Array.isArray(e.portal_at) ? e.portal_at : [e.x + 0.5, e.y + 0.5], cx = at[0] * T, cy = at[1] * T, r = P.r * T;
+      var P = MapScene.WIND_PORTAL, at = Array.isArray(e.portal_at) ? e.portal_at : [e.x + 0.5, e.y + 0.5], cx = at[0] * T, cy = at[1] * T;
       var same = (this.windPortals || []).filter(function (wp) { return wp.cx === cx && wp.cy === cy; })[0];
       if (same) return same.base;
-      var base = this.add.graphics().setDepth(P.depth);
-      base.fillStyle(P.dark, 0.55); base.fillCircle(cx, cy, r + 4);   // 深色外框：亮白光柱上的對比
-      base.fillStyle(P.mint, 0.42); base.fillCircle(cx, cy, r);
-      base.lineStyle(3, P.gold, 1); base.strokeCircle(cx, cy, r);
-      base.lineStyle(2, P.mint, 1); base.strokeCircle(cx, cy, r * 0.78);
-      base.lineStyle(2, P.gold, 1); base.strokeCircle(cx, cy, r * 0.42);
-      for (var i = 0; i < 8; i++) {   // 光紋上的 8 顆金色小菱形
-        var a = i * Math.PI / 4, px = cx + Math.cos(a) * r * 0.9, py = cy + Math.sin(a) * r * 0.9;
-        base.fillStyle(P.dark, 1); base.fillTriangle(px, py - 5, px + 4, py, px - 4, py); base.fillTriangle(px, py + 5, px + 4, py, px - 4, py);
-        base.fillStyle(P.gold, 1); base.fillTriangle(px, py - 3.5, px + 2.5, py, px - 2.5, py); base.fillTriangle(px, py + 3.5, px + 2.5, py, px - 2.5, py);
-      }
-      var spin = this.add.graphics().setDepth(P.depth + 0.01).setPosition(cx, cy);   // 風紋：畫在 (0,0) 附近，整層繞中心轉
-      for (var k = 0; k < 3; k++) {
-        var a0 = k * Math.PI * 2 / 3, a1 = a0 + Math.PI * 0.42, rr = r * 0.62, col = k % 2 ? P.gold : P.mint;
-        spin.lineStyle(6, P.dark, 0.9); spin.beginPath(); spin.arc(0, 0, rr, a0, a1, false); spin.strokePath();
-        spin.lineStyle(4, col, 1); spin.beginPath(); spin.arc(0, 0, rr, a0, a1, false); spin.strokePath();
-        var ex = Math.cos(a1) * rr, ey = Math.sin(a1) * rr;   // 弧線尾端捲進去的小圓點
-        spin.fillStyle(P.dark, 0.9); spin.fillCircle(ex, ey, 3.5); spin.fillStyle(col, 1); spin.fillCircle(ex, ey, 2.2);
-      }
-      spin.fillStyle(P.dark, 0.9); spin.fillCircle(0, 0, 4); spin.fillStyle(P.gold, 1); spin.fillCircle(0, 0, 2.5);
-      this.windPortals = (this.windPortals || []).concat([{ base: base, spin: spin, x: e.x, y: e.y, cx: cx, cy: cy }]);
-      return base;
+      var look = P.look[this.mapId] || P.look.def;
+      var g = this.add.graphics().setDepth(P.depth).setPosition(cx, cy);   // 畫在 (0,0) 附近，每次重畫
+      if (look.dark && g.setBlendMode) g.setBlendMode(Phaser.BlendModes ? Phaser.BlendModes.ADD : 1);
+      var wp = { base: g, spin: g, x: e.x, y: e.y, cx: cx, cy: cy, k: look.k, r: look.r || P.r, dark: !!look.dark, phase: 0, rm: null };
+      this.windPortals = (this.windPortals || []).concat([wp]);
+      this.paintWindPortal(wp, this.reduceMotionNow());
+      return g;
     }
-    /** v4.2.13 INT：每幀轉風之傳送陣的風紋（減少動態效果開著時不轉） */
+    /** v4.2.14：每幀推進傳送陣的動態（減少動態效果開著時不推進、也不重畫） */
     windPortalTick(delta) {
-      var rm = this.reduceMotionNow();
-      (this.windPortals || []).forEach(function (wp) { if (wp.spin && wp.spin.active !== false) wp.spin.setRotation(MapScene.windPortalAngle(wp.spin.rotation || 0, delta, rm)); });
+      var rm = this.reduceMotionNow(), self = this;
+      (this.windPortals || []).forEach(function (wp) {
+        if (!wp.base || wp.base.active === false) return;
+        var ph = MapScene.windPortalAngle(wp.phase, delta, rm);
+        if (ph === wp.phase && wp.rm === rm) return;
+        wp.phase = ph; self.paintWindPortal(wp, rm);
+      });
+    }
+    /**
+     * v4.2.14 往上升的光環：地上一圈橢圓光環當底座（內側再一圈金線＋12 顆金色小光點慢轉、中心一圈淡薄荷線）＋三個橢圓光環從地面慢慢往上升（3 秒升一趟、相隔 1 秒），
+     * 越升越小、越淡，升到約一個主角高（1.2 格）就淡出，循環；幾顆小光點跟著往上飄。薄荷綠帶金。
+     * 大小跟地紋（wp.r）；線寬與光點用 s＝√(半徑÷1.3 格) 調。亮底：每圈下面墊一層深青綠的柔和陰影；暗底：ADD 發光。
+     * 減少動態效果：三層環停在 0.2／0.5／0.8 的高度（靜態）。
+     */
+    paintWindPortal(wp, rm) {
+      var M = MapScene, g = wp.base, k = wp.k, R = (wp.r || M.WIND_PORTAL.r) * T, s = Math.sqrt(R / (1.3 * T)), ph = rm ? 0 : wp.phase, dark = wp.dark, PI2 = Math.PI * 2;
+      var mint = dark ? 0x4af0c4 : 0x22cc9f, gold = dark ? 0xf4c860 : 0xf0b030, sh = dark ? 0x0f5e4c : 0x0a5446, shA = dark ? 0 : 0.4, H = T * 1.2;
+      wp.rm = rm; g.clear();
+      for (var i = 0; i < 3; i++) { g.fillStyle(dark ? 0x2a9c80 : 0x0f7a62, 0.05); g.fillEllipse(0, 0, 2 * R * (0.98 - i * 0.25), 2 * R * (0.98 - i * 0.25) / k); }   // 地面淡淡的光暈
+      M.portalLine(g, M.portalArc(R, k, 0, PI2, 96), 2.6 * s, mint, 1, sh, shA, true);                  // 底座光環
+      M.portalLine(g, M.portalArc(R * 0.84, k, 0, PI2, 88), 1.4 * s, gold, 0.9, sh, shA * 0.7, true);   // 內側金線
+      M.portalLine(g, M.portalArc(R * 0.5, k, 0, PI2, 64), 1.1 * s, mint, 0.55, sh, shA * 0.4, true);   // 中心淡淡一圈
+      for (var d = 0; d < 12; d++) {   // 底座上 12 個小光點（地面上慢慢轉）
+        var q = M.portalPt(R * 0.92, -ph + d * PI2 / 12, k);
+        g.fillStyle(gold, 0.95); g.fillEllipse(q[0], q[1], 4 * s, 3 * s);
+      }
+      var cyc = (ph * 12 / PI2) % 1, ts = rm ? [0.2, 0.5, 0.8] : [cyc, (cyc + 1 / 3) % 1, (cyc + 2 / 3) % 1];
+      ts.sort(function (x, y) { return y - x; });   // 高的先畫
+      ts.forEach(function (t) {
+        var r = R * (1 - 0.35 * t), a = Math.min(1, t * 6) * (1 - t) * (rm ? 1.1 : 1), dy = H * t;
+        if (a <= 0.01) return;
+        M.portalLine(g, M.portalArc(r, k, 0, PI2, 80, dy), (2.4 - t) * s, t < 0.5 ? mint : 0xc8fff0, Math.min(1, a * 1.15), sh, shA * a, true);
+        M.portalLine(g, M.portalArc(r * 0.94, k, 0, PI2, 72, dy), 1 * s, gold, a * 0.6, sh, 0, true);
+      });
+      for (var n = 0; n < 8; n++) {   // 往上飄的小光點
+        var u = rm ? (n * 0.13 + 0.1) % 1 : ((ph * 8 / PI2) + n / 8) % 1, an = n * 2.1 + 0.4, p = M.portalPt(R * (0.3 + 0.12 * (n % 4)), an, k, H * 1.1 * u);
+        var fa = Math.min(1, u * 5, (1 - u) * 3);
+        if (!dark) { g.fillStyle(sh, 0.3 * fa); g.fillEllipse(p[0], p[1], 5 * s, 5 * s); }
+        g.fillStyle(n % 2 ? gold : 0xe9fff7, fa); g.fillEllipse(p[0], p[1], 3 * s, 3 * s);
+      }
     }
 
     /** ?debug=1：碰撞格子疊圖＋滑鼠所在格的座標與字元 */
@@ -2557,12 +2582,34 @@
   // v4.2.6 審查 L2：橫幅必須從 DOM 移除（不能只是 opacity 0），否則站名會一直藏著；v4.2.8：橫幅這一項每幀量、不快取
   MapScene.LABEL_DOM_TTL = 200;
   // v4.2.12 E3：地圖上用大圖顯示的大頭目的腳下影子：w＝寬度倍數、a＝透明度倍數（乘在一般影子上）、dy＝往下移幾像素（落在石板上）；hide: true＝不畫
-  // v4.2.13 INT 風之傳送陣：半徑（格）、圖層、顏色（薄荷綠、金、深色外框）、風紋轉速（弧度／毫秒：約 9 秒一圈）
-  MapScene.WIND_PORTAL = { r: 1.05, depth: 0.6, mint: 0x3fe0b5, gold: 0xf2b53a, dark: 0x0f4a46, spin: Math.PI * 2 / 9000 };
-  /** v4.2.13 INT：風紋下一幀的角度；減少動態效果開著時不轉（角度不變＝靜態光紋） */
+  // v4.2.14 風之傳送陣（貼地的橢圓光環，老闆 2026-11-30 定案）：r＝地面平面上的半徑（格，預設）；look＝各地圖地紋的扁率 k（寬÷高，量自背景圖：M44 光柱地紋 1.65、M56 紅毯尾端圓紋 2.15）與半徑 r（格：M44 1.8＝光柱地紋最內圈以內、M56 1.0＝圓紋內圈以內）
+  // 與底色（dark＝暗底，用 ADD 發光；亮底用較深同色系的柔和陰影）；spin＝基準相位速度（弧度／毫秒：36 秒一圈，各層取整數倍）
+  MapScene.WIND_PORTAL = { r: 1.3, depth: 0.6, look: { M44: { k: 1.65, r: 1.8 }, M56: { k: 2.15, r: 1.0, dark: true }, def: { k: 1.6 } }, spin: Math.PI * 2 / 36000 };
+  /** v4.2.13 INT：傳送陣下一幀的相位；減少動態效果開著時不變（靜態） */
   MapScene.windPortalAngle = function (a, delta, reduce) {
     if (reduce) return a || 0;
     return ((a || 0) + Math.max(0, Math.min(delta || 0, 100)) * MapScene.WIND_PORTAL.spin) % (Math.PI * 2);
+  };
+  /** v4.2.14：地面上一點（極座標 r、角度 a）壓扁成畫面座標；dy＝整個往上抬幾像素 */
+  MapScene.portalPt = function (r, a, k, dy) { return [r * Math.cos(a), r * Math.sin(a) / k - (dy || 0)]; };
+  /** 地面上半徑 R 的弧（a0→a1，n 段）→ 壓扁後的點 [x0,y0,x1,y1,…] */
+  MapScene.portalArc = function (R, k, a0, a1, n, dy) {
+    var out = [];
+    for (var i = 0; i <= n; i++) { var p = MapScene.portalPt(R, a0 + (a1 - a0) * i / n, k, dy); out.push(p[0], p[1]); }
+    return out;
+  };
+  MapScene.portalPath = function (g, pts, closed) {
+    g.beginPath(); g.moveTo(pts[0], pts[1]);
+    for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+    if (closed) g.closePath();
+  };
+  /** 線：先畫兩層較寬的淡線（柔光或柔和陰影，顏色 sh），再畫本體 */
+  MapScene.portalLine = function (g, pts, w, col, a, sh, shA, closed) {
+    if (shA > 0) {
+      g.lineStyle(w + 5, sh, shA * 0.45); MapScene.portalPath(g, pts, closed); g.strokePath();
+      g.lineStyle(w + 2.5, sh, shA); MapScene.portalPath(g, pts, closed); g.strokePath();
+    }
+    g.lineStyle(w, col, a); MapScene.portalPath(g, pts, closed); g.strokePath();
   };
   MapScene.BIG_BOSS_SHADOW = { w: 0.4, a: 0.5, dy: 6 };   // v4.2.8 審查 R1：畫布與常駐遮擋物矩形的快取毫秒
   /**
